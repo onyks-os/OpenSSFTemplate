@@ -14,6 +14,10 @@ overwritten.
 
 ### Added
 
+- **`AGENTS.md` and `CLAUDE.md` in every generated repository.** The instructions an AI coding agent
+  reads first: the `make` targets to use, a definition of done tied to `docs/documentation-policy.md`
+  and ADRs, the rule that context lives in the repository (ADRs, draft pull requests) rather than in
+  a chat, and what to ask before doing. `CLAUDE.md` only imports `AGENTS.md`, so there is one source.
 - **Modules: choose what a repository includes.** Everything beyond the core is now a module under
   `template/features/`, selected at scaffold time from a preset (`minimal`, `standard`, `full` — the
   default), adjusted with `--with`/`--without`, chosen exactly with `--features`, or picked from a
@@ -60,6 +64,9 @@ overwritten.
 
 ### Changed
 
+- **Renamed to OpenSSFTemplate** (was TemplateRepository). GitHub redirects the old URL until a
+  repository takes the old name; the documentation moves to
+  <https://onyks-os.github.io/openssf-template/>.
 - **`release.yml` checks the tag and tests the tree it ships.** It fails when the tag disagrees with
   the manifest's version, runs `make lint test` on the tagged tree, publishes whatever `make
   release-artifacts` leaves in `dist/`, takes the release body from the CHANGELOG section instead
@@ -215,5 +222,5 @@ overwritten.
 - The language-agnostic layer: security and governance policies, threat model, ADR directory, issue
   and pull request templates, CI, release signing with Sigstore, SBOM generation, MkDocs site.
 
-[Unreleased]: https://github.com/onyks-os/TemplateRepository/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/onyks-os/TemplateRepository/releases/tag/v0.1.0
+[Unreleased]: https://github.com/onyks-os/OpenSSFTemplate/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/onyks-os/OpenSSFTemplate/releases/tag/v0.1.0

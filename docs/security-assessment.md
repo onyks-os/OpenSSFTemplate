@@ -2,7 +2,7 @@
 
 ## What is being assessed
 
-TemplateRepository is two Bash programs and a directory of files they copy. There is no service, no
+OpenSSFTemplate is two Bash programs and a directory of files they copy. There is no service, no
 network listener, and no persistent state. The security question is therefore narrow and concrete:
 
 > You are about to run a script, with your own permissions, that writes files into a directory you

@@ -1,4 +1,4 @@
-# Contributing to TemplateRepository
+# Contributing to OpenSSFTemplate
 
 This repository is the layer that other repositories are built from. A change here is copied into
 every project scaffolded afterwards, so the bar is a little different from a normal project: a defect
@@ -7,8 +7,8 @@ does not break this repository, it breaks the next twenty.
 ## Getting set up
 
 ```bash
-git clone https://github.com/onyks-os/TemplateRepository
-cd TemplateRepository
+git clone https://github.com/onyks-os/OpenSSFTemplate
+cd OpenSSFTemplate
 make check          # shellcheck + profile contract + module metadata + placeholder binding
 make test           # end-to-end: scaffold every profile and audit the result
 ```
@@ -136,5 +136,5 @@ did not get before.
 ## Code of Conduct
 
 This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Reports go through
-[GitHub private vulnerability reporting](https://github.com/onyks-os/TemplateRepository/security/advisories)
+[GitHub private vulnerability reporting](https://github.com/onyks-os/OpenSSFTemplate/security/advisories)
 or a direct message to the maintainer.

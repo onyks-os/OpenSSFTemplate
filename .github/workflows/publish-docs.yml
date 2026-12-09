@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish to onyks-os.github.io/template-repository
+    name: Publish to onyks-os.github.io/openssf-template
     runs-on: ubuntu-latest
     steps:
       # On a release event the default ref is the tag, so this checks out the
@@ -60,7 +60,7 @@ jobs:
       # --delete so that a page removed from the nav also disappears from the
       # site; a plain copy would leave orphaned pages reachable by URL forever.
       - name: Replace the published tree
-        run: rsync -a --delete "${RUNNER_TEMP}/site/" site-repo/template-repository/
+        run: rsync -a --delete "${RUNNER_TEMP}/site/" site-repo/openssf-template/
 
       - name: Commit and push
         working-directory: site-repo
@@ -70,13 +70,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if [ -z "$(git status --porcelain template-repository)" ]; then
+          if [ -z "$(git status --porcelain openssf-template)" ]; then
             echo "Published documentation already matches ${VERSION}."
             exit 0
           fi
 
-          git add -A template-repository
-          git commit -m "docs(template-repository): publish ${VERSION}" \
+          git add -A openssf-template
+          git commit -m "docs(openssf-template): publish ${VERSION}" \
             -m "Built from ${GITHUB_REPOSITORY}@${VERSION} by ${GITHUB_WORKFLOW} run ${GITHUB_RUN_ID}."
 
           # Another project's release can push here between the checkout above

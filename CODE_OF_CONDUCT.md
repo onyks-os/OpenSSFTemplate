@@ -61,7 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the maintainer, [@onyks-os](https://github.com/onyks-os), by direct
 message on GitHub — or through [private vulnerability
-reporting](https://github.com/onyks-os/TemplateRepository/security/advisories) if
+reporting](https://github.com/onyks-os/OpenSSFTemplate/security/advisories) if
 you would rather the report not be visible anywhere until it has been handled.
 All complaints will be reviewed and investigated promptly and fairly.
 

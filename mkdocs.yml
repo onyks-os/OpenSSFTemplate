@@ -1,11 +1,11 @@
-site_name: TemplateRepository
-site_url: https://onyks-os.github.io/template-repository/
-site_description: Documentation for TemplateRepository - a scaffolder that makes a new repository OSS-ready (governance, security policy, CI, documentation) from the first commit.
+site_name: OpenSSFTemplate
+site_url: https://onyks-os.github.io/openssf-template/
+site_description: Documentation for OpenSSFTemplate - a scaffolder that makes a new repository OSS-ready (governance, security policy, CI, documentation) from the first commit.
 site_author: onyks-os
-site_dir: ../onyks-os.github.io/template-repository
+site_dir: ../onyks-os.github.io/openssf-template
 docs_dir: docs
-repo_url: https://github.com/onyks-os/TemplateRepository
-repo_name: onyks-os/TemplateRepository
+repo_url: https://github.com/onyks-os/OpenSSFTemplate
+repo_name: onyks-os/OpenSSFTemplate
 
 theme:
   name: material

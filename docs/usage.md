@@ -1,7 +1,7 @@
 # Scaffolder Reference
 
 Full reference for `scripts/bootstrap.sh`. For the short version, see the
-[README](https://github.com/onyks-os/TemplateRepository#quick-start).
+[README](https://github.com/onyks-os/OpenSSFTemplate#quick-start).
 
 ## Synopsis
 
@@ -123,7 +123,7 @@ points at <https://spdx.org/licenses/>; drop the text in as `LICENSE` yourself, 
 
 ```bash
 cd ../MyNewTool
-git init && git add -A && git commit -s -m "chore: scaffold from TemplateRepository"
+git init && git add -A && git commit -s -m "chore: scaffold from OpenSSFTemplate"
 make setup          # create the environment and install dev dependencies
 make install-hooks  # lint + tests run before every commit
 make todo           # what is left to write

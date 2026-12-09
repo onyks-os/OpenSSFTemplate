@@ -2,7 +2,7 @@
 
 ## What this repository is, and what that means for security
 
-TemplateRepository is a scaffolder: `scripts/bootstrap.sh` renders the files under `template/` into a
+OpenSSFTemplate is a scaffolder: `scripts/bootstrap.sh` renders the files under `template/` into a
 directory you name, and `scripts/openssf-audit.sh` reads a repository and reports on it. Both run on
 your machine, with your permissions, and the first one writes files. That is the trust boundary worth
 thinking about — not a service, but a script you are about to run against a directory you care about.
@@ -20,7 +20,7 @@ Please **do not open a public issue** for a security problem.
 
 Use GitHub's private vulnerability reporting:
 
-1. Go to <https://github.com/onyks-os/TemplateRepository/security/advisories>
+1. Go to <https://github.com/onyks-os/OpenSSFTemplate/security/advisories>
 2. Click **Report a vulnerability**
 3. Include what you did, what happened, and what you expected — a reproduction against a throwaway
    directory is worth more than a description.

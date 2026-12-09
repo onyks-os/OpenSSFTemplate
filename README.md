@@ -1,4 +1,4 @@
-<h1 align="center">TemplateRepository</h1>
+<h1 align="center">OpenSSFTemplate</h1>
 
 <h4 align="center">A scaffolder that makes a new repository OSS-ready — governance, security policy, CI, and documentation — from the first commit.</h4>
 
@@ -74,6 +74,7 @@ the rows marked *module* only when that [module](#modules) is selected:
 | **Supply chain** (*modules*) | A CycloneDX SBOM per artifact, read from the artifact (`sbom`); continuous verification of what was published (`verify-release`); reproducible-build checks and an independent rebuild of every tag (`reproducible`); publishing the signed bytes to PyPI, npm or crates.io (`publish-*`) |
 | **Distribution packages** (*modules*) | `.deb`, `.rpm`, Arch and Flatpak, each built, installed and run in a clean container, then signed by its own workflow (`pkg-*`) |
 | **Repository hygiene** | `.gitignore`, `.gitattributes`, `.editorconfig`, `.markdownlint.yaml`, `.env.example`, `dependabot.yml`, `CODEOWNERS`, issue and pull request templates; `CITATION.cff`, `.codacy.yml`, `FUNDING.yml`, the stale-issue workflow (*modules*) |
+| **AI agents** | `AGENTS.md` (commands, definition of done, where context lives, boundaries), read by Codex, Cursor, Copilot and others; `CLAUDE.md` imports it for Claude Code |
 | **Build** | A `Makefile` that includes `make/*.mk` fragments, with the same target names in every project |
 
 ### The Makefile contract
