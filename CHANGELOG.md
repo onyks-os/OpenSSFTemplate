@@ -29,6 +29,9 @@ back so the next repository starts with them.
   MD046, which misreads MkDocs Material tabbed blocks as indented code; the other 9 were real and are
   fixed in `CONTRIBUTING.md`, `README.md` and `docs/interfaces.md`.
 
+- **A generated Rust repository failed `make lint`** on Rust 1.100, whose clippy adds
+  `assert_is_empty`: the version check in `src/lib.rs` now uses `assert_ne!`.
+
 ### Changed
 
 - **Python: `make coverage` enforces a coverage floor** (`COV_FAIL_UNDER`, default 90) and CI runs
