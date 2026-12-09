@@ -57,8 +57,15 @@ lang-clean:
 
 ##@ Python extras
 
-coverage: ## Run the test suite with a coverage report
-	@$(PYTHON) -m pytest $(TEST_DIRS) --cov=$(PROJECT_PKG) --cov-report=term-missing --cov-report=html
+# A floor, not a target: a drop below it fails `make coverage` here and in CI,
+# so the two can never disagree about what "covered enough" means. Raise it as
+# the suite grows; keep it under the measured value so one hard-to-reach branch
+# does not block a fix.
+COV_FAIL_UNDER ?= 90
+
+coverage: ## Run the test suite with a coverage report and enforce the floor
+	@$(PYTHON) -m pytest $(TEST_DIRS) --cov=$(PROJECT_PKG) --cov-report=term-missing \
+		--cov-report=html --cov-report=xml --cov-fail-under=$(COV_FAIL_UNDER)
 
 publish-test: build ## Upload the built distribution to TestPyPI
 	@$(PYTHON) -m twine upload --repository testpypi $(DIST_DIR)/*

@@ -10,6 +10,34 @@ one generated before it*. A generated repository is a copy taken at a point in t
 fix into one you already have, re-run `make new TARGET=<that-repo>` — existing files are never
 overwritten.
 
+## [Unreleased]
+
+Practices proven in TransparentTorProxy and NetworkSandboxEngine since they were generated, brought
+back so the next repository starts with them.
+
+### Fixed
+
+- **The DCO check failed every Dependabot pull request** and every pull request updated with
+  GitHub's *Update branch* button. Bot commits and merge commits are now skipped, as the probot DCO
+  app does: a bot asserts no authorship, and a merge commit is authored by the contributor but never
+  signed off.
+- **Dependabot's CodeQL bumps failed every time.** CodeQL refuses to analyze with a version different
+  from the one that initialised, and Dependabot opened one pull request per action. All actions now
+  move in one grouped pull request.
+- **A generated repository failed its own `make lint`** when `markdownlint` was installed: a fresh
+  scaffold reported 112 errors. 103 were MD060 (table pipes not aligned by hand), now disabled with
+  MD046, which misreads MkDocs Material tabbed blocks as indented code; the other 9 were real and are
+  fixed in `CONTRIBUTING.md`, `README.md` and `docs/interfaces.md`.
+
+- **A generated Rust repository failed `make lint`** on Rust 1.100, whose clippy adds
+  `assert_is_empty`: the version check in `src/lib.rs` now uses `assert_ne!`.
+
+### Changed
+
+- **Python: `make coverage` enforces a coverage floor** (`COV_FAIL_UNDER`, default 90) and CI runs
+  `make coverage` instead of its own `pytest` line, so a local run and CI cannot disagree about what
+  "covered enough" means.
+
 ## [0.1.0] - 2026-09-11
 
 ### Added

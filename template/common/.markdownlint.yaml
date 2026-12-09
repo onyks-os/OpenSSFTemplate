@@ -14,3 +14,12 @@ MD041: false
 # (for example a repeated "### Added" per release in CHANGELOG.md).
 MD024:
   siblings_only: true
+
+# Table pipes need not align with the header: aligning them by hand is churn on
+# every edit, and only the rendered view is ever read.
+MD060: false
+
+# Code block style is not enforced. MkDocs Material tabbed blocks (`=== "Tab"`
+# followed by an indented fence) read as indented code blocks to this rule, so
+# it reports every tabbed snippet as an error.
+MD046: false
