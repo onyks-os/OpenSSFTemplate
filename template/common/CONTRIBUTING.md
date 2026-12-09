@@ -129,7 +129,7 @@ under the project's {{LICENSE_ID}} license, and you agree to the
 
 **Every commit must include a `Signed-off-by` line** with your real name and email:
 
-```
+```text
 Signed-off-by: Jane Doe <jane@example.com>
 ```
 
@@ -150,7 +150,7 @@ git rebase --signoff HEAD~<number-of-commits>
 <details>
 <summary>Full DCO text</summary>
 
-```
+```text
 Developer Certificate of Origin
 Version 1.1
 

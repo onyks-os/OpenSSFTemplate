@@ -74,7 +74,9 @@ which overrides built-in defaults.
 
 ## 6. External Network Endpoints
 
+<!-- TODO(template): one row per host the program contacts. If none, write a single row that says
+     "none" explicitly — users checking for telemetry look here first. -->
+
 | Endpoint | Purpose | When contacted | Opt-out |
 | :------- | :------ | :------------- | :------ |
-| <!-- TODO(template): every host the program contacts. If none, state "none" explicitly — users
-     checking for telemetry look here first. --> | | | |
+| | | | |

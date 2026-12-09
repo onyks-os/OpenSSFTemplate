@@ -30,11 +30,21 @@ jobs:
           while read -r sha; do
             [ -z "$sha" ] && continue
             author="$(git show -s --format='%an <%ae>' "$sha")"
+            # The DCO is a human's statement of the right to submit. A bot's
+            # dependency bump asserts no authorship, so requiring its sign-off
+            # blocks every Dependabot PR without establishing anything.
+            case "$author" in
+              *"[bot]"*) echo "Skipping bot commit $sha ($author)"; continue ;;
+            esac
             if ! git show -s --format='%B' "$sha" | grep -qiF "Signed-off-by: $author"; then
               echo "::error::Commit $sha is missing 'Signed-off-by: $author'"
               failed=1
             fi
-          done < <(git rev-list "$BASE_SHA".."$HEAD_SHA")
+          # --no-merges: GitHub's "Update branch" button adds a merge commit
+          # authored by the contributor but never signed off, which failed PRs
+          # whose every authored commit was signed. The probot DCO app skips
+          # merges too; a conflict resolution that needs a sign-off can be rebased.
+          done < <(git rev-list --no-merges "$BASE_SHA".."$HEAD_SHA")
           if [ "$failed" -ne 0 ]; then
             echo ""
             echo "Fix with: git rebase --signoff $BASE_SHA && git push --force-with-lease"

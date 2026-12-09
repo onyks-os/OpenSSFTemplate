@@ -11,6 +11,14 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    # One PR for every action. This also keeps CodeQL's init, analyze and
+    # upload-sarif together: CodeQL refuses to analyze with a version different
+    # from the one that initialised ("Loaded a configuration file for version
+    # X, but running version Y"), so one PR per action failed every time.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "{{DEPENDABOT_ECOSYSTEM}}"
     directory: "/"

@@ -133,10 +133,10 @@ For a full breakdown of residual risks and the STRIDE threat model, see
 
 ## Obtain, Feedback & Contributions
 
-- **Obtain**: releases are published on the [GitHub Releases](https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/releases) page.
-- **Feedback**: report bugs or request features on the [GitHub Issues](https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/issues) tracker.
-- **Contribute**: read the [Contributing Guidelines](CONTRIBUTING.md) before submitting code.
-- **Security**: review the [Security Policy](SECURITY.md) before reporting any vulnerability.
+* **Obtain**: releases are published on the [GitHub Releases](https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/releases) page.
+* **Feedback**: report bugs or request features on the [GitHub Issues](https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/issues) tracker.
+* **Contribute**: read the [Contributing Guidelines](CONTRIBUTING.md) before submitting code.
+* **Security**: review the [Security Policy](SECURITY.md) before reporting any vulnerability.
 
 ## Support
 
