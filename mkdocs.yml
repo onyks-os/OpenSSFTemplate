@@ -82,6 +82,7 @@ nav:
       - Interfaces: interfaces.md
       - Placeholders: placeholders.md
       - Language Profiles: profiles.md
+      - Modules: modules.md
   - Explanation:
       - Security Assessment: security-assessment.md
       - OpenSSF Criterion Mapping: openssf-checklist.md

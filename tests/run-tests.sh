@@ -238,17 +238,25 @@ check_not "an env:-passed untrusted value is not flagged as injection" \
 # ---------------------------------------------------------------------------
 describe "Template sources — invariants a new workflow could quietly break"
 # ---------------------------------------------------------------------------
-unpinned="$(grep -rhoE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*[^[:space:]]+' \
-    "${REPO_ROOT}"/template/*/.github/workflows/*.yml 2>/dev/null \
+# Every workflow the template can ship: the profiles', and every module's.
+mapfile -t SHIPPED_WORKFLOWS < <(find "${REPO_ROOT}/template" -path '*/.github/workflows/*.yml' -type f | sort)
+unpinned="$(grep -hoE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*[^[:space:]]+' \
+    "${SHIPPED_WORKFLOWS[@]}" 2>/dev/null \
     | sed -E 's/.*uses:[[:space:]]*//' | grep -vE '@[0-9a-f]{40}$' | sort -u)"
 check "every action in every shipped workflow is pinned to a SHA" "$unpinned" \
     test -z "$unpinned"
 
 # Match the trigger key, not the word: dependency-review.yml explains at length
 # why it does *not* use pull_request_target, and prose must not trip the check.
-prt="$(grep -rlE '^[[:space:]]*pull_request_target:' "${REPO_ROOT}"/template/*/.github/workflows/*.yml 2>/dev/null)"
+prt="$(grep -lE '^[[:space:]]*pull_request_target:' "${SHIPPED_WORKFLOWS[@]}" 2>/dev/null)"
 check "no shipped workflow uses pull_request_target" "$prt" \
     test -z "$prt"
+
+# A build container is as much a dependency as an action, and a tag moves.
+unpinned_images="$(grep -hE '^[[:space:]]*(container|image):[[:space:]]*[^[:space:]]+' "${SHIPPED_WORKFLOWS[@]}" \
+    | grep -vE '@sha256:[0-9a-f]{64}' | sed 's/^[[:space:]]*//' | sort -u)"
+check "every build container in every shipped workflow is pinned by digest" "$unpinned_images" \
+    test -z "$unpinned_images"
 
 # The scaffolder binds placeholders from a fixed list; one that nothing assigns
 # is rendered as literal {{BRACES}} into the generated repository.
@@ -360,6 +368,112 @@ PYEOF
 else
     pass "structured-file check skipped (python3 with PyYAML not available)"
 fi
+
+# ---------------------------------------------------------------------------
+describe "Modules — presets, selection, and what each one writes"
+# ---------------------------------------------------------------------------
+recorded() { sed -n 's/^FEATURES="\(.*\)"$/\1/p' "$1/.template/answers.env"; }
+has_word() { [[ " $2 " == *" $1 "* ]]; }
+
+for profile in "${PROFILES[@]}"; do
+    dest="${WORK}/min-${profile}"
+    check "${profile}: the minimal preset scaffolds" "see ${WORK}/last-bootstrap.log" \
+        scaffold "$dest" "$profile" --preset minimal
+    check "${profile}: minimal records an empty module list" "FEATURES=\"$(recorded "$dest")\"" \
+        test -z "$(recorded "$dest")"
+    check_not "${profile}: minimal writes no module files" "$(ls "$dest/make/features" 2>/dev/null)" \
+        test -e "$dest/make/features"
+    git -C "$dest" init -q 2>/dev/null
+    audit_out="$("$AUDIT" "$dest" --level passing --quiet 2>&1)"
+    check "${profile}: minimal still satisfies every automated passing criterion" \
+        "$(printf '%s' "$audit_out" | grep '✘')" \
+        grep -qE '(^|[^0-9])0 missing' <<< "$audit_out"
+
+    dest="${WORK}/std-${profile}"
+    scaffold "$dest" "$profile" --preset standard
+    git -C "$dest" init -q 2>/dev/null
+    audit_out="$("$AUDIT" "$dest" --level silver --quiet 2>&1)"
+    check "${profile}: standard satisfies every automated silver criterion" \
+        "$(printf '%s' "$audit_out" | grep '✘')" \
+        grep -qE '(^|[^0-9])0 missing' <<< "$audit_out"
+done
+
+check "the full preset gives rust working packages" "$(recorded "${WORK}/rust")" \
+    has_word pkg-deb "$(recorded "${WORK}/rust")"
+check_not "the full preset leaves package skeletons out of the other profiles" "$(recorded "${WORK}/python")" \
+    has_word pkg-deb "$(recorded "${WORK}/python")"
+check "a required module is added automatically" "$(recorded "${WORK}/rust")" \
+    has_word packaging-support "$(recorded "${WORK}/rust")"
+
+# Every visible module, alone, on every profile it supports: it must render
+# completely and pull in exactly what it declares.
+while IFS= read -r module; do
+    [[ -n "$module" ]] || continue
+    grep -q '^HIDDEN="1"' "${REPO_ROOT}/template/features/${module}/feature.env" && continue
+    supported="$(sed -n 's/^PROFILES="\(.*\)"$/\1/p' "${REPO_ROOT}/template/features/${module}/feature.env")"
+    for profile in ${supported:-${PROFILES[*]}}; do
+        dest="${WORK}/mod-${module}-${profile}"
+        if ! scaffold "$dest" "$profile" --features "$module"; then
+            fail "module ${module} scaffolds alone on ${profile}" "see ${WORK}/last-bootstrap.log"
+            continue
+        fi
+        leftovers="$(grep -rIl '{{[A-Z_]\+}}' "$dest" 2>/dev/null | head -3)"
+        check "module ${module} (${profile}): no unrendered placeholder" "$leftovers" test -z "$leftovers"
+    done
+done < <(ls "${REPO_ROOT}/template/features")
+
+check_not "an unknown module is refused" "bootstrap accepted --features nosuchmodule" \
+    scaffold "${WORK}/bad-module" generic --features nosuchmodule
+check_not "a module is refused on a profile it does not support" "publish-pypi was accepted on rust" \
+    scaffold "${WORK}/bad-profile" rust --features publish-pypi
+check_not "excluding a module another one requires is refused" "pkg-deb was accepted without sbom" \
+    scaffold "${WORK}/bad-exclusion" rust --preset minimal --with pkg-deb --without sbom
+
+# A profile directory in a module replaces its default/ skeleton entirely.
+check_not "rust's working package leaves out the skeleton builder" "packaging/deb/build.sh was written" \
+    test -e "${WORK}/rust/packaging/deb/build.sh"
+dest="${WORK}/mod-pkg-deb-python"
+check "a skeleton package builder is written for the other profiles" "" test -x "$dest/packaging/deb/build.sh"
+( cd "$dest" && ./packaging/deb/build.sh dist 0.1.0 ) > "${WORK}/skeleton.log" 2>&1
+check "a skeleton refuses to build until its TODOs are resolved" "$(cat "${WORK}/skeleton.log")" \
+    grep -q 'still the template skeleton' "${WORK}/skeleton.log"
+
+# .append blocks: added once, however many times the scaffolder runs.
+scaffold "${WORK}/rust" rust
+check "a module's block is appended once, not once per run" \
+    "$(grep -c '^# Module: pkg-deb$' "${WORK}/rust/Cargo.toml")" \
+    test "$(grep -c '^# Module: pkg-deb$' "${WORK}/rust/Cargo.toml")" = 1
+check "a module's .gitignore lines are appended" "" grep -qx '# Module: pkg-flatpak' "${WORK}/rust/.gitignore"
+
+# Adding a module later writes that module and nothing else.
+dest="${WORK}/min-python"
+printf 'LOCAL EDIT\n' > "$dest/README.md"
+rm "$dest/ROADMAP.md"
+check "--add-feature adds a module to an existing repository" "see ${WORK}/last-bootstrap.log" \
+    "$BOOTSTRAP" --target "$dest" --add-feature mkdocs --non-interactive
+check "the added module's files are written" "" test -f "$dest/mkdocs.yml"
+check "the added module is recorded in answers.env" "$(recorded "$dest")" has_word mkdocs "$(recorded "$dest")"
+check "--add-feature leaves existing files alone" "" grep -q 'LOCAL EDIT' "$dest/README.md"
+check_not "--add-feature does not restore files the project deleted" "ROADMAP.md came back" \
+    test -e "$dest/ROADMAP.md"
+check_not "adding a module that is already there is refused" "" \
+    "$BOOTSTRAP" --target "$dest" --add-feature mkdocs --non-interactive
+
+# ---------------------------------------------------------------------------
+describe "Rendered scripts — what a generated repository runs"
+# ---------------------------------------------------------------------------
+# The template's own scripts are linted below; these are the ones it writes into
+# other repositories, checked after rendering, where a placeholder can break them.
+mapfile -t RENDERED_SH < <(find "${WORK}/rust" "${WORK}/python" "${WORK}/mod-pkg-deb-python" \
+    "${WORK}/mod-pkg-rpm-node" -path '*/.git' -prune -o -name '*.sh' -type f -print | sort)
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck "${RENDERED_SH[@]}" > "${WORK}/rendered-shellcheck.log" 2>&1
+    check "shellcheck is clean on every rendered script (${#RENDERED_SH[@]})" \
+        "$(head -20 "${WORK}/rendered-shellcheck.log")" test ! -s "${WORK}/rendered-shellcheck.log"
+fi
+mapfile -t RENDERED_PY < <(find "${WORK}/rust/scripts" "${WORK}/python/scripts" -name '*.py' -type f | sort)
+py_errors="$(for f in "${RENDERED_PY[@]}"; do python3 -m py_compile "$f" 2>&1; done)"
+check "every rendered Python script compiles (${#RENDERED_PY[@]})" "$py_errors" test -z "$py_errors"
 
 # ---------------------------------------------------------------------------
 describe "Shell scripts"

@@ -15,6 +15,7 @@ site/
 
 # Generated, vendored, or produced by a build.
 dist/
+lib/
 coverage/
 node_modules/
 package-lock.json

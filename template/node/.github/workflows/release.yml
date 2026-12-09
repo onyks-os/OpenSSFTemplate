@@ -1,5 +1,11 @@
 name: Release
 
+# One tag, one release: pushing v<version> builds, tests, signs and publishes.
+# Everything published is what `make release-artifacts` leaves in dist/, so a
+# module that adds an artifact (make/features/*.mk) needs no edit here. Modules
+# that build in their own environment — a distribution container, a Flatpak
+# runtime — run as their own workflows and attach to the release this one creates.
+
 on:
   push:
     tags:
@@ -21,6 +27,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the previous tag is needed for the compare link, and
+          # the commit time for SOURCE_DATE_EPOCH.
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -32,16 +40,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build release artifacts
-        run: make build
-
-      - name: Generate SBOM
+      # The tag is the only thing a human types during a release, so it is the
+      # only thing that can silently disagree with the tree it points at.
+      - name: Verify the tag matches the version in the manifest
         run: |
-          npm install -g @cyclonedx/cdxgen
-          cdxgen -o dist/sbom.json
+          version="$(make --no-print-directory version)"
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the manifest version $version"
+            exit 1
+          fi
+          echo "Releasing $version"
 
-      - name: Generate checksums
-        run: make checksums
+      # CI ran on the branch; this is the tagged tree, which is what ships.
+      - name: Lint and test the tagged tree
+        run: make lint test
+
+      - name: Build every release artifact
+        run: make release-artifacts
 
       # Keyless signing: the certificate binds each artifact to this workflow and
       # tag, so there is no long-lived private key to compromise.
@@ -54,10 +69,39 @@ jobs:
           # step. No .sigstore bundle exists yet at this point anyway.
           inputs: dist/*
 
+      # The body is the curated CHANGELOG section. GitHub's generated notes list
+      # merged pull requests, which says little on a project where work lands as
+      # direct commits.
+      - name: Assemble release notes from the CHANGELOG
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          make --no-print-directory release-notes VERSION="$version" > RELEASE_NOTES.md
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          # Previous tag by version order, not reachability: a tag left outside
+          # main by a history rewrite would otherwise be skipped silently.
+          prev_tag="$(git tag --list 'v*' --sort=-version:refname \
+                       | grep -vFx "$GITHUB_REF_NAME" | head -n1 || true)"
+          {
+            echo
+            echo "---"
+            echo
+            if [ -n "$prev_tag" ]; then
+              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${prev_tag}...${GITHUB_REF_NAME}"
+            fi
+            echo "**Verifying these artifacts**: see [docs/verification.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/verification.md)"
+          } >> RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           files: |
             dist/*
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
+          generate_release_notes: false
           fail_on_unmatched_files: true
+          # v1.2.0-rc.1 is published as a pre-release, never as the latest.
+          prerelease: ${{ contains(github.ref_name, '-') }}

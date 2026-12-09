@@ -9,7 +9,7 @@ does not break this repository, it breaks the next twenty.
 ```bash
 git clone https://github.com/onyks-os/TemplateRepository
 cd TemplateRepository
-make check          # shellcheck + profile contract + placeholder binding
+make check          # shellcheck + profile contract + module metadata + placeholder binding
 make test           # end-to-end: scaffold every profile and audit the result
 ```
 
@@ -33,8 +33,10 @@ in those terms.
 | `scripts/openssf-audit.sh` | Reads any repository, reports OpenSSF readiness and workflow safety. |
 | `scripts/pin-actions.sh` | Refreshes the action SHA pins inside `template/`. |
 | `scripts/lib/render.sh` | Placeholder substitution. Bash parameter expansion over a fixed key list. |
+| `scripts/lib/features.sh` | The module catalogue: presets, requirements, profile support, the picker. |
 | `template/common/` | Everything language-agnostic. Copied for every profile. |
 | `template/<lang>/` | One language profile. Must implement the full `lang-*` contract. |
+| `template/features/<name>/` | One optional module. Nothing outside it may name it. |
 | `tests/run-tests.sh` | The suite. Runs against generated output. |
 
 `docs/interfaces.md` is the reference for every command-line flag and every Make target.
@@ -43,7 +45,9 @@ in those terms.
 
 ### Adding or editing a template file
 
-Add it under `template/common/` if it is language-agnostic, `template/<profile>/` otherwise. Then:
+Add it under `template/common/` if every repository needs it, under `template/<profile>/` if every
+repository of one language does, and in a module under `template/features/` if a project could
+reasonably not want it. Then:
 
 1. **Every `{{PLACEHOLDER}}` you use must be bound.** `make check-placeholders` lists what the
    template references and fails on anything `bootstrap.sh` and the `profile.env` files do not assign.
@@ -52,6 +56,14 @@ Add it under `template/common/` if it is language-agnostic, `template/<profile>/
    `make todo` finds it in a generated repository, and how the audit reports remaining debt. Do not
    leave a marker where you could have written the content.
 3. **Run `make test`.** A new file that fails to render is caught there, not in review.
+
+### Adding or changing a module
+
+[`docs/modules.md`](docs/modules.md#writing-a-module) is the walkthrough: the directory layout, the
+`feature.env` keys, `default/` skeletons, and `.append` blocks. The rule that matters most is that a
+module owns its files: the core must read the same with the module present or absent, so a core
+document says "the documentation site, when there is one", never `mkdocs.yml`. `make check-features`
+validates the metadata, and `make test` scaffolds every module alone on every profile it supports.
 
 ### Adding a language profile
 

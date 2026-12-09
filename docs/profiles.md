@@ -28,6 +28,12 @@ Variables available to a profile fragment, set by the generated `Makefile`: `PRO
 `PROJECT_SHORT`, `PROJECT_SLUG`, `PROJECT_PKG`, `PROJECT_DIST`, `GITHUB_OWNER`, `VERSION`,
 `SRC_DIRS`, `TEST_DIRS`, `SCRIPT_DIRS`, and `DIST_DIR`.
 
+A profile fragment also sets `RELEASE_EXPECT`: the globs, relative to `dist/`, that `lang-build` must
+produce. `make release-artifacts` fails if any of them matches nothing, so an artifact that a build
+step skipped cannot be released unnoticed. `lang-build` writes only release artifacts into `dist/`:
+the Node profile compiles TypeScript into `lib/` for that reason, and `dist/` receives the packed
+tarball alone.
+
 ## What ships in each profile
 
 ### `python`

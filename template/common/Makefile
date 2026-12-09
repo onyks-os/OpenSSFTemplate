@@ -5,9 +5,10 @@
 #
 #   make/common.mk   — environment, help, housekeeping, TODO tracking
 #   make/quality.mk  — lint, format, audit, security gates
-#   make/docs.mk     — MkDocs site and ADR scaffolding
-#   make/release.mk  — versioning, build, SBOM, checksums, signing
+#   make/docs.mk     — ADR scaffolding
+#   make/release.mk  — versioning, build, checksums, signing, release notes
 #   make/{{LANG_PROFILE}}.mk  — language-specific implementation of the target contract
+#   make/features/*.mk — one fragment per optional module chosen at scaffold time
 #   make/project.mk  — optional, committed, targets that exist only in this project
 #   make/local.mk    — optional, git-ignored, machine-local overrides
 
@@ -28,9 +29,12 @@ GITHUB_OWNER  := {{GITHUB_OWNER}}
 # project hit exactly this on its first release, with `make release-check`
 # printing the previous version's tag for a tree that built the next one.
 #
-# Falls back to the scaffolded literal, so profiles without a TOML manifest
-# (node, generic) keep working.
-_MANIFEST_VERSION := $(shell grep -h -m1 '^version = ' pyproject.toml Cargo.toml 2>/dev/null | head -1 | cut -d '"' -f2)
+# Falls back to the scaffolded literal, so a profile without a manifest (generic)
+# keeps working. package.json is read by its first "version" key, which is the
+# package's own: npm writes it before any nested object.
+_MANIFEST_VERSION := $(or \
+	$(shell grep -h -m1 '^version = ' pyproject.toml Cargo.toml 2>/dev/null | head -1 | cut -d '"' -f2), \
+	$(shell grep -m1 -E '^[[:space:]]*"version"[[:space:]]*:' package.json 2>/dev/null | cut -d '"' -f4))
 VERSION       := $(or $(_MANIFEST_VERSION),{{VERSION}})
 
 # Directories that hold first-party source, tests, and shell scripts.
@@ -43,5 +47,8 @@ include make/quality.mk
 include make/docs.mk
 include make/release.mk
 include make/{{LANG_PROFILE}}.mk
+# Optional modules. Removing a module is deleting its fragment and its files;
+# nothing in the fragments above names one.
+-include $(sort $(wildcard make/features/*.mk))
 -include make/project.mk
 -include make/local.mk

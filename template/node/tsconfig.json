@@ -9,7 +9,7 @@
        to be in node_modules/@types. TypeScript 6 stopped including them
        implicitly, and relying on that was never intentional. */
     "types": ["node"],
-    "outDir": "dist",
+    "outDir": "lib",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,

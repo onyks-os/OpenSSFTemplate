@@ -72,6 +72,6 @@ The rationale for each accepted dependency is recorded in the tables above.
 
 ### 2.5 Software Bill of Materials (SBOM)
 
-A CycloneDX SBOM is generated and attached to every release; see
-[`.github/workflows/release.yml`](.github/workflows/release.yml) and
-[`docs/verification.md`](docs/verification.md).
+When releases carry SBOMs, each artifact has its own CycloneDX `<artifact>.cdx.json`, and
+`docs/sbom.md` explains how they are produced and read. A repository without `docs/sbom.md` does not
+publish SBOMs; this policy then relies on the manifests and lockfiles above alone.

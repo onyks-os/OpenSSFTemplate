@@ -1,0 +1,39 @@
+# Maintainer: {{AUTHOR_NAME}} <{{CONTACT_EMAIL}}>
+#
+# Arch Linux package for {{PROJECT_NAME}}.
+#
+#   make package-arch      # on Arch: builds from the committed tree into dist/
+#
+# pkgver must equal the project version; `make release-check` enforces it.
+# https://wiki.archlinux.org/title/PKGBUILD, and for the language-specific rules
+# https://wiki.archlinux.org/title/Python_package_guidelines or
+# https://wiki.archlinux.org/title/Node.js_package_guidelines.
+
+pkgname={{PROJECT_DIST}}
+pkgver={{VERSION}}
+pkgrel=1
+pkgdesc='{{PROJECT_DESC}}'
+# TODO(template): ('any') for Python, Node or scripts; ('x86_64' 'aarch64') for compiled code.
+arch=('any')
+url='https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}'
+license=('{{LICENSE_ID}}')
+# TODO(template): run-time and build-time packages, e.g. depends=('python')
+# makedepends=('python-build' 'python-installer' 'python-hatchling').
+depends=()
+makedepends=()
+# An archive of the committed tree, written by `make package-arch`.
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$pkgname-$pkgver"
+    # TODO(template): build, e.g. `python -m build --wheel --no-isolation`.
+    false
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    # TODO(template): install into "$pkgdir", e.g. `python -m installer --destdir="$pkgdir" dist/*.whl`.
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    false
+}

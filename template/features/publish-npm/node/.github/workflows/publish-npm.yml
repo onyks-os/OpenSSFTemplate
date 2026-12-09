@@ -1,0 +1,70 @@
+name: Publish (npm)
+
+# Publishes the tarball attached to the GitHub Release — the exact bytes
+# release.yml signed, verified against that signature first — with npm
+# provenance. `npm publish <tarball>` uploads that file as it is; running
+# `npm publish` in the checkout would pack and upload a new one.
+#
+# Authentication, in order of preference:
+#   1. Trusted Publishing (npm 11.5+): on npmjs.com, add this repository and
+#      the workflow `publish-npm.yml` as a trusted publisher of the package.
+#   2. The NPM_TOKEN secret of the `npm` environment — needed for the very
+#      first publish, since a package that does not exist yet has no settings.
+# docs/publishing.md walks through both.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/{{PROJECT_DIST}}
+    permissions:
+      contents: read
+      actions: read     # scripts/release-wait.sh stops early if the Release run failed
+      id-token: write   # Trusted Publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install the Sigstore client and an npm with Trusted Publishing
+        run: |
+          pip install "sigstore==4.5.0"
+          npm install -g npm@11
+
+      - name: Wait for the release, then download and verify the tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-wait.sh "$GITHUB_REF_NAME" '*.tgz'
+          scripts/release-fetch.sh "$GITHUB_REF_NAME" dist '*.tgz'
+
+      - name: Publish
+        env:
+          # Empty unless the secret exists; npm then authenticates through OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          tarball="$(ls dist/*.tgz)"
+          # A pre-release (v1.2.0-rc.1) goes to the `next` dist-tag, never `latest`.
+          case "$GITHUB_REF_NAME" in
+            *-*) npm publish "$tarball" --provenance --access public --tag next ;;
+            *)   npm publish "$tarball" --provenance --access public ;;
+          esac

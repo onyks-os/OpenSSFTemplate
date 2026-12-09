@@ -1,0 +1,14 @@
+# `make package-deb` builds the .deb with cargo-deb from this table.
+# https://github.com/kornelski/cargo-deb#configuration
+[package.metadata.deb]
+maintainer = "{{AUTHOR_NAME}} <{{CONTACT_EMAIL}}>"
+copyright = "{{COPYRIGHT_YEAR}}, {{AUTHOR_NAME}}"
+section = "utils"
+priority = "optional"
+extended-description = "{{PROJECT_DESC}}"
+# $auto: the shared libraries the binary links, resolved by dpkg-shlibdeps.
+depends = "$auto"
+assets = [
+    ["target/release/{{PROJECT_DIST}}", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/{{PROJECT_DIST}}/", "644"],
+]

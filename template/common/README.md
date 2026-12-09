@@ -14,7 +14,7 @@ SPDX-License-Identifier: {{LICENSE_ID}}
   <img src="https://img.shields.io/badge/OS-Linux-blue?style=for-the-badge&logo=linux" alt="Linux">
   <img src="https://img.shields.io/badge/{{PRIMARY_LANGUAGE}}-{{MIN_LANG_VERSION}}+-yellow?style=for-the-badge&logo={{PRIMARY_LANGUAGE_LOGO}}" alt="{{PRIMARY_LANGUAGE}}">
   <a href="https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}/ci.yml?style=for-the-badge&logo=github" alt="CI Status"></a>
-  <a href="{{DOCS_URL}}"><img src="https://img.shields.io/badge/docs-mkdocs-526CFE?style=for-the-badge&logo=materialformkdocs&logoColor=white" alt="Documentation"></a>
+  <a href="{{DOCS_URL}}"><img src="https://img.shields.io/badge/docs-read-526CFE?style=for-the-badge" alt="Documentation"></a>
   <a href="https://www.bestpractices.dev/projects/{{OPENSSF_PROJECT_ID}}"><img src="https://img.shields.io/cii/level/{{OPENSSF_PROJECT_ID}}?style=for-the-badge&label=OpenSSF%20Best%20Practices" alt="OpenSSF Best Practices"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}"><img src="https://img.shields.io/ossf-scorecard/github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}?style=for-the-badge&label=OpenSSF%20Scorecard" alt="OpenSSF Scorecard"></a>
   <img src="https://img.shields.io/badge/License-{{LICENSE_ID}}-green?style=for-the-badge" alt="License">
@@ -115,7 +115,6 @@ For a full breakdown of residual risks and the STRIDE threat model, see
 | `make test`    | Run the unit test suite (fast, no privileges required).           |
 | `make lint`    | Run linters, formatters (check mode), and static analysis.        |
 | `make verify`  | Full local gate: lint + tests + dependency audit.                 |
-| `make docs`    | Build the MkDocs documentation site.                              |
 | `make build`   | Produce distributable artifacts.                                  |
 | `make todo`    | List the documentation sections still to be filled in.            |
 | `make help`    | Show every available target.                                      |
@@ -125,7 +124,7 @@ For a full breakdown of residual risks and the STRIDE threat model, see
 ```text
 ├── Makefile                # Developer entrypoint (see make/)
 ├── make/                   # Modular Makefile fragments
-├── docs/                   # Technical documentation, ADRs, and the MkDocs site source
+├── docs/                   # Technical documentation and ADRs
 ├── scripts/                # Installation, verification, and maintenance scripts
 ├── tests/                  # Test suites
 └── {{PROJECT_PKG}}/        # Main source package

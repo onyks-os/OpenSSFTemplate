@@ -8,19 +8,19 @@
   "engines": {
     "node": ">={{MIN_LANG_VERSION}}"
   },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
     }
   },
   "bin": {
-    "{{PROJECT_PKG}}": "./dist/cli.js"
+    "{{PROJECT_PKG}}": "./lib/cli.js"
   },
   "files": [
-    "dist",
+    "lib",
     "README.md",
     "LICENSE"
   ],

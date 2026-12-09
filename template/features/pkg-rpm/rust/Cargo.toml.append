@@ -1,0 +1,10 @@
+# `make package-rpm` builds the .rpm with cargo-generate-rpm from this table.
+# https://github.com/cat-in-136/cargo-generate-rpm#configuration
+[package.metadata.generate-rpm]
+summary = "{{PROJECT_DESC}}"
+release = "1"
+assets = [
+    { source = "target/release/{{PROJECT_DIST}}", dest = "/usr/bin/{{PROJECT_DIST}}", mode = "755" },
+    { source = "README.md", dest = "/usr/share/doc/{{PROJECT_DIST}}/README.md", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/{{PROJECT_DIST}}/LICENSE", mode = "644", doc = true },
+]

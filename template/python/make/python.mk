@@ -6,6 +6,8 @@
 # ---------------------------------------------------------------------------
 
 VENV    ?= .venv
+# What `make release-artifacts` must leave in dist/ (see make/release.mk).
+RELEASE_EXPECT := *.whl *.tar.gz
 PYTHON  ?= $(shell if [ -x $(VENV)/bin/python ]; then echo $(VENV)/bin/python; else command -v python3 || echo python3; fi)
 RUFF    ?= $(shell if [ -x $(VENV)/bin/ruff ]; then echo $(VENV)/bin/ruff; else command -v ruff || echo ruff; fi)
 MYPY    ?= $(shell if [ -x $(VENV)/bin/mypy ]; then echo $(VENV)/bin/mypy; else command -v mypy || echo mypy; fi)

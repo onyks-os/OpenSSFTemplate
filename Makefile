@@ -7,9 +7,9 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 TEMPLATE_DIR := template
-PROFILES     := $(notdir $(patsubst %/,%,$(filter-out $(TEMPLATE_DIR)/common/ $(TEMPLATE_DIR)/licenses/,$(wildcard $(TEMPLATE_DIR)/*/))))
+PROFILES     := $(notdir $(patsubst %/,%,$(filter-out $(TEMPLATE_DIR)/common/ $(TEMPLATE_DIR)/licenses/ $(TEMPLATE_DIR)/features/,$(wildcard $(TEMPLATE_DIR)/*/))))
 
-.PHONY: help new dry-run audit test check check-shell check-placeholders check-profiles \
+.PHONY: help new dry-run add features audit test check check-shell check-placeholders check-profiles check-features \
         check-pins verify-pins pin-actions list-vars profiles clean \
         docs docs-build docs-serve docs-sync
 
@@ -23,6 +23,8 @@ help: ## Show this help
 		' $(MAKEFILE_LIST)
 	@printf "\n\033[1mExamples\033[0m\n"
 	@printf "  make new TARGET=../MyTool PROFILE=python\n"
+	@printf "  make new TARGET=../MyTool PROFILE=rust PRESET=standard WITH=pkg-deb\n"
+	@printf "  make add TARGET=../MyTool FEATURE=mkdocs              # a module, later\n"
 	@printf "  make new TARGET=../ExistingRepo PROFILE=generic     # merges, never overwrites\n"
 	@printf "  make audit REPO=../TransparentTorProxy\n"
 	@printf "  make test                                            # scaffold every profile and audit it\n\n"
@@ -30,19 +32,34 @@ help: ## Show this help
 profiles: ## List the available language profiles
 	@printf "Available profiles: %s\n" "$(PROFILES)"
 
+features: ## List the optional modules — make features [PROFILE=<name>]
+	@./scripts/bootstrap.sh --list-features $(if $(PROFILE),--profile "$(PROFILE)",)
+
+# Module selection, passed through to the scaffolder when set:
+#   PRESET=minimal|standard|full   FEATURES=a,b (exact list)   WITH=a,b   WITHOUT=a,b
+MODULE_ARGS = $(if $(PRESET),--preset "$(PRESET)",) \
+              $(if $(filter-out undefined,$(origin FEATURES)),--features "$(FEATURES)",) \
+              $(if $(WITH),--with "$(WITH)",) $(if $(WITHOUT),--without "$(WITHOUT)",)
+
 ##@ Scaffolding
 
 new: ## Scaffold a repository — make new TARGET=<dir> [PROFILE=<name>]
 	@if [ -z "$(TARGET)" ]; then \
 		echo "Usage: make new TARGET=../MyProject [PROFILE=python|node|rust|generic]"; exit 2; \
 	fi
-	@./scripts/bootstrap.sh --target "$(TARGET)" $(if $(PROFILE),--profile "$(PROFILE)",) $(BOOTSTRAP_ARGS)
+	@./scripts/bootstrap.sh --target "$(TARGET)" $(if $(PROFILE),--profile "$(PROFILE)",) $(MODULE_ARGS) $(BOOTSTRAP_ARGS)
 
 dry-run: ## Preview a scaffold without writing anything — same arguments as `new`
 	@if [ -z "$(TARGET)" ]; then \
 		echo "Usage: make dry-run TARGET=../MyProject [PROFILE=python]"; exit 2; \
 	fi
-	@./scripts/bootstrap.sh --target "$(TARGET)" $(if $(PROFILE),--profile "$(PROFILE)",) --dry-run $(BOOTSTRAP_ARGS)
+	@./scripts/bootstrap.sh --target "$(TARGET)" $(if $(PROFILE),--profile "$(PROFILE)",) $(MODULE_ARGS) --dry-run $(BOOTSTRAP_ARGS)
+
+add: ## Add modules to a scaffolded repository — make add TARGET=<dir> FEATURE=<a,b>
+	@if [ -z "$(TARGET)" ] || [ -z "$(FEATURE)" ]; then \
+		echo "Usage: make add TARGET=../MyProject FEATURE=mkdocs[,sbom...]   (list: make features)"; exit 2; \
+	fi
+	@./scripts/bootstrap.sh --target "$(TARGET)" --add-feature "$(FEATURE)" $(BOOTSTRAP_ARGS)
 
 ##@ Auditing
 
@@ -58,7 +75,7 @@ test: ## Run the end-to-end test suite
 
 ##@ Template maintenance
 
-check: check-shell check-profiles check-placeholders ## Verify the template itself is consistent
+check: check-shell check-profiles check-features check-placeholders ## Verify the template itself is consistent
 	@echo "==> Template is consistent."
 
 check-shell: ## ShellCheck every script in this repository
@@ -82,6 +99,25 @@ check-profiles: ## Verify every profile implements the full lang-* target contra
 		[ -f "$(TEMPLATE_DIR)/$$p/profile.env" ] || { echo "  $$p: missing profile.env"; status=1; }; \
 	done; \
 	[ $$status -eq 0 ] && echo "  All profiles implement the contract."; \
+	exit $$status
+
+check-features: ## Verify every module declares its metadata and names only real modules
+	@echo "==> Checking the module catalogue..."
+	@status=0; \
+	for d in $(TEMPLATE_DIR)/features/*/; do \
+		f="$$d/feature.env"; name=$$(basename "$$d"); \
+		[ -f "$$f" ] || { echo "  $$name: missing feature.env"; status=1; continue; }; \
+		for k in TITLE DESCRIPTION; do \
+			grep -qE "^$$k=\".+\"" "$$f" || { echo "  $$name: missing $$k"; status=1; }; \
+		done; \
+		for r in $$(sed -n 's/^REQUIRES="\(.*\)"/\1/p' "$$f"); do \
+			[ -f "$(TEMPLATE_DIR)/features/$$r/feature.env" ] || { echo "  $$name: requires unknown module $$r"; status=1; }; \
+		done; \
+		for p in $$(sed -n 's/^PROFILES="\(.*\)"/\1/p' "$$f") $$(sed -n 's/^PRESET_PROFILES="\(.*\)"/\1/p' "$$f"); do \
+			[ -d "$(TEMPLATE_DIR)/$$p" ] || { echo "  $$name: unknown profile $$p"; status=1; }; \
+		done; \
+	done; \
+	[ $$status -eq 0 ] && echo "  Every module is well-formed."; \
 	exit $$status
 
 check-placeholders: ## List every {{PLACEHOLDER}} used, so none goes unbound

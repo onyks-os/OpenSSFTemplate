@@ -13,6 +13,9 @@ scripts/bootstrap.sh --target <dir> [--profile <name>] [options]
 | :----- | :------ |
 | `--target <dir>` | Destination repository. Created if missing. **Required.** |
 | `--profile <name>` | `python`, `node`, `rust`, or `generic`. Prompted for if omitted. |
+| `--preset <name>` | `minimal`, `standard`, or `full` (default): the starting [module](modules.md) selection. |
+| `--features`, `--with`, `--without` | Choose modules exactly, or adjust the preset. |
+| `--add-feature <a,b>` | Add modules to an existing scaffold; see [Modules](modules.md#adding-a-module-later). |
 | `--answers <file>` | Load values from a previously generated `answers.env`. |
 | `--set KEY=VALUE` | Override one variable. Repeatable. Wins over `--answers`. |
 | `--merge` | Skip files that already exist. This is the default. |
@@ -28,7 +31,8 @@ scripts/bootstrap.sh --target <dir> [--profile <name>] [options]
 make new TARGET=../MyNewTool PROFILE=python
 ```
 
-You are prompted for the identity, ownership, and release values. Defaults come from `git config`
+You pick the [modules](modules.md) first — a checklist with the `full` preset ticked — then you are
+prompted for the identity, ownership, and release values. Defaults come from `git config`
 and from the target directory name, so pressing Enter through the whole prompt sequence produces a
 sensible repository.
 
@@ -92,12 +96,18 @@ overwrites local edits.
 
 1. The profile's `profile.env` is sourced, supplying language-derived values (`PRIMARY_LANGUAGE`,
    `CODEQL_LANGUAGE`, `DEPENDABOT_ECOSYSTEM`, …).
-2. Missing values are prompted for, or taken from defaults in non-interactive mode.
-3. Derived values are computed (`DOCS_URL`, `CRATE_NAME`, `PY_TARGET`, `COPYRIGHT_YEAR`, …).
-4. `template/common/` is rendered into the target, then `template/<profile>/`.
-5. The profile's `.gitignore.append` is appended to the base `.gitignore`.
-6. The license text for `LICENSE_ID` is rendered from `template/licenses/`.
-7. Answers are recorded, and the run reports unresolved placeholders and remaining
+2. The module selection is resolved: `--features`, the recorded selection, or the preset, adjusted by
+   `--with`/`--without`, closed under each module's requirements.
+3. Missing values are prompted for, or taken from defaults in non-interactive mode. Some questions
+   belong to a module and are asked only when it is selected (`DOCS_SLUG` for `mkdocs`,
+   `FLATPAK_APP_ID` for `pkg-flatpak`).
+4. Derived values are computed (`DOCS_URL`, `CRATE_NAME`, `PY_TARGET`, `COPYRIGHT_YEAR`, …).
+5. `template/common/` is rendered into the target, then `template/<profile>/`.
+6. The profile's `.gitignore.append` is appended to the base `.gitignore`.
+7. Each module is rendered: its `<profile>/` directory (or `default/`), then its `common/` files;
+   `<path>.append` files are added to the end of `<path>` once.
+8. The license text for `LICENSE_ID` is rendered from `template/licenses/`.
+9. Answers are recorded, and the run reports unresolved placeholders and remaining
    `TODO(template)` markers.
 
 Filenames are rendered too: the directory `__PKG__/` in the Python profile becomes the real package

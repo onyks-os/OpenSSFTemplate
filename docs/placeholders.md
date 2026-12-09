@@ -24,7 +24,8 @@ registered key.
 | `SECURITY_EMAIL` | Security reporting email | `CONTACT_EMAIL` | `sec@example.com` |
 | `LICENSE_ID` | SPDX identifier | `MIT` | `Apache-2.0` |
 | `VERSION` | Initial version | `0.1.0` | `0.4.7` |
-| `DOCS_SLUG` | Documentation path segment | Slug of `PROJECT_SHORT` | `ttp` |
+| `DOCS_SLUG` | Documentation path segment — only with `mkdocs` | Slug of `PROJECT_SHORT` | `ttp` |
+| `FLATPAK_APP_ID` | Flatpak application ID — only with `pkg-flatpak` | `io.github.<owner>.<slug>`, `-` → `_` | `io.github.acme_inc.Tool` |
 | `OPENSSF_PROJECT_ID` | Best Practices project ID | `0` | `13164` |
 
 ## Derived
@@ -33,8 +34,9 @@ registered key.
 | :---------- | :----------- | :------ |
 | `COPYRIGHT_YEAR` | Current year | `2026` |
 | `DATE` | Today, ISO 8601 | `2026-09-03` |
-| `DOCS_URL` | `GITHUB_OWNER` + `DOCS_SLUG` | `https://acme-inc.github.io/ttp/` |
-| `DOCS_SITE_DIR` | MkDocs output, matching the GitHub Pages repo layout | `../acme-inc.github.io/ttp` |
+| `DOCS_URL` | `GITHUB_OWNER` + `DOCS_SLUG` with `mkdocs`; the repository's README without it | `https://acme-inc.github.io/ttp/` |
+| `DOCS_SITE_DIR` | MkDocs output, matching the GitHub Pages repo layout — only with `mkdocs` | `../acme-inc.github.io/ttp` |
+| `FEATURES` | The resolved module selection, recorded in `answers.env` (not rendered anywhere) | `mkdocs sbom verify-release` |
 | `PROJECT_ENV_PREFIX` | `PROJECT_SHORT`, upper-cased | `TTP` |
 | `PY_TARGET` | `MIN_LANG_VERSION` without dots — Ruff's `target-version` | `310` |
 | `CRATE_NAME` | `PROJECT_DIST` with `-` → `_` — Rust resolves library crates this way | `transparent_tor_proxy` |
