@@ -12,6 +12,8 @@ overwritten.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
 - **`AGENTS.md` and `CLAUDE.md` in every generated repository.** The instructions an AI coding agent
@@ -222,5 +224,6 @@ overwritten.
 - The language-agnostic layer: security and governance policies, threat model, ADR directory, issue
   and pull request templates, CI, release signing with Sigstore, SBOM generation, MkDocs site.
 
-[Unreleased]: https://github.com/onyks-os/OpenSSFTemplate/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/onyks-os/OpenSSFTemplate/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/onyks-os/OpenSSFTemplate/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/onyks-os/OpenSSFTemplate/releases/tag/v0.1.0
