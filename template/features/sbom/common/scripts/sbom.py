@@ -71,7 +71,8 @@ def sha256(path: Path) -> str:
 
 
 def run(*argv: str) -> str:
-    return subprocess.run(argv, check=True, capture_output=True, text=True).stdout
+    # argv is a fixed tool name plus artifact paths, never a shell string.
+    return subprocess.run(argv, check=True, capture_output=True, encoding="utf-8").stdout  # noqa: S603
 
 
 def requirement(name: str, constraint: str | None, provided_by: str) -> Component:
@@ -214,9 +215,7 @@ def read_rpm(path: Path) -> tuple[str, str | None, str | None, list[Component]]:
 
 
 def read_arch(path: Path) -> tuple[str, str | None, str | None, list[Component]]:
-    info = subprocess.run(
-        ["tar", "--zstd", "-xOf", str(path), ".PKGINFO"], check=True, capture_output=True
-    ).stdout.decode("utf-8")
+    info = run("tar", "--zstd", "-xOf", str(path), ".PKGINFO")
     fields: dict[str, list[str]] = {}
     for line in info.splitlines():
         key, sep, value = line.partition(" = ")
@@ -256,9 +255,7 @@ def describe(path: Path) -> tuple[str, str | None, str | None, list[Component]]:
 
 def cargo_components() -> list[Component]:
     """Normal-dependency closure of the root package, for the host platform."""
-    host = next(
-        line.split(": ", 1)[1] for line in run("rustc", "-vV").splitlines() if line.startswith("host: ")
-    )
+    host = next(line.split(": ", 1)[1] for line in run("rustc", "-vV").splitlines() if line.startswith("host: "))
     meta = json.loads(run("cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", host))
     packages = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
@@ -295,8 +292,8 @@ def cargo_components() -> list[Component]:
             "properties": [{"name": PROP + "provided-by", "value": "compiled-in"}],
         }
         source = p.get("source") or ""
-        if source.startswith("registry+https://github.com/rust-lang/crates.io-index") or source.startswith(
-            "sparse+https://index.crates.io/"
+        if source.startswith(
+            ("registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/")
         ):
             component["purl"] = f"pkg:cargo/{p['name']}@{p['version']}"
         elif source:
