@@ -1,7 +1,7 @@
 # Release Verification
 
-Every {{PROJECT_SHORT}} release is published with checksums, a Sigstore signature, and a CycloneDX
-SBOM. This guide shows how to verify an artifact before installing it.
+Every {{PROJECT_SHORT}} release is published with checksums and a Sigstore signature for every
+artifact. This guide shows how to verify an artifact before installing it.
 
 ## 1. Verify the Checksums
 
@@ -34,16 +34,12 @@ The `--cert-identity` value must exactly match the release workflow path and the
 A signature that verifies against a *different* identity is not a valid {{PROJECT_SHORT}} release,
 even if the cryptography checks out.
 
-## 4. Inspect the SBOM
+The identity is the workflow that built the artifact. Everything `make release-artifacts` produces is
+built and signed by `release.yml`. An artifact built in a workflow of its own — a distribution package
+built in that distribution's container — is signed by that workflow, and the document that describes
+it names the identity to expect.
 
-```bash
-jq '.components[] | {name, version, licenses}' sbom.json
-```
-
-Compare the component list against [`DEPENDENCIES.md`](../DEPENDENCIES.md). Any component present in
-the SBOM but absent from that file should be reported as an issue.
-
-## 5. Reproducing the Build
+## 4. Reproducing the Build
 
 ```bash
 git clone --branch v{{VERSION}} https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}.git

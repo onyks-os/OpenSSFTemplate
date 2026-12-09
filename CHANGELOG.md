@@ -12,8 +12,35 @@ overwritten.
 
 ## [Unreleased]
 
-Practices proven in TransparentTorProxy and NetworkSandboxEngine since they were generated, brought
-back so the next repository starts with them.
+### Added
+
+- **Modules: choose what a repository includes.** Everything beyond the core is now a module under
+  `template/features/`, selected at scaffold time from a preset (`minimal`, `standard`, `full` — the
+  default), adjusted with `--with`/`--without`, chosen exactly with `--features`, or picked from a
+  checklist (`whiptail`, or a numbered list without it). `make add TARGET=<dir> FEATURE=<name>` adds
+  one to a repository scaffolded earlier, writing only its files. The selection is recorded in
+  `answers.env`. A module owns its files outright; one that extends a file it does not own does so
+  with a `<path>.append` block added once under `# Module: <name>`. See `docs/modules.md`.
+- **`sbom`: one CycloneDX SBOM per release artifact, read from the artifact.** The single `sbom.json`
+  that `cdxgen` produced from the checkout described the CI runner's environment rather than any
+  artifact; TransparentTorProxy found this out the hard way. `scripts/sbom.py` reads each artifact's
+  own declarations — `Requires-Dist`, `package.json`, `Cargo.toml`, `Depends`, `Requires`,
+  `.PKGINFO` — and for Rust lists every crate compiled into a binary with its checksum and licence.
+  Deterministic, schema-validated strictly, checksummed and signed with the artifact.
+- **`verify-release`: check what users download, after every release and weekly.** Every asset must
+  carry a Sigstore signature from one of this repository's workflows *at that tag*, `SHA256SUMS`
+  must hold, and each publishing module's hook confirms its registry serves the signed bytes.
+- **`reproducible`**: builds twice from two copies of the tree on every pull request, and on each tag
+  rebuilds independently and requires the published `SHA256SUMS`.
+- **`publish-pypi`, `publish-npm`, `publish-crates`**: Trusted Publishing of the signed artifacts
+  downloaded from the release, never a rebuild — TestPyPI and an installed smoke test before PyPI;
+  for crates.io, which can only publish from source, a byte-for-byte comparison with the signed
+  `.crate` first.
+- **`pkg-deb`, `pkg-rpm`, `pkg-arch`, `pkg-flatpak`**: one workflow per format that builds the
+  package, installs and runs it in a clean container of its distribution, writes its SBOM, signs it
+  with its own identity, and attaches it to the release. Working for Rust (`cargo-deb`,
+  `cargo-generate-rpm`, `makepkg`, `flatpak-builder`); a skeleton that refuses to build until filled
+  in for the other profiles.
 
 ### Fixed
 
@@ -28,12 +55,27 @@ back so the next repository starts with them.
   scaffold reported 112 errors. 103 were MD060 (table pipes not aligned by hand), now disabled with
   MD046, which misreads MkDocs Material tabbed blocks as indented code; the other 9 were real and are
   fixed in `CONTRIBUTING.md`, `README.md` and `docs/interfaces.md`.
-
 - **A generated Rust repository failed `make lint`** on Rust 1.100, whose clippy adds
   `assert_is_empty`: the version check in `src/lib.rs` now uses `assert_ne!`.
 
 ### Changed
 
+- **`release.yml` checks the tag and tests the tree it ships.** It fails when the tag disagrees with
+  the manifest's version, runs `make lint test` on the tagged tree, publishes whatever `make
+  release-artifacts` leaves in `dist/`, takes the release body from the CHANGELOG section instead
+  of GitHub's generated notes, and marks `v1.2.0-rc.1`-style tags as pre-releases.
+- **`make release-artifacts` is the release's single entry point.** It rebuilds `dist/` from empty,
+  fails when a declared artifact (`RELEASE_EXPECT`) is missing, and writes `SHA256SUMS` from a sorted
+  file list. `SOURCE_DATE_EPOCH` is taken from the commit for every build. New targets: `version`,
+  `release-notes`.
+- **The Rust build fails instead of skipping.** `lang-build` no longer swallows a failed `cargo
+  package` or a binary it could not copy, and builds with `--locked`.
+- **Node compiles into `lib/`**, so `dist/` holds release artifacts only. Before, every compiled `.js`
+  and `.map` file was attached to the GitHub Release and signed as an artifact of its own.
+- **Moved into modules:** the MkDocs site (`mkdocs`), `CITATION.cff` (`citation`), `.codacy.yml`
+  (`codacy`), `FUNDING.yml` (`funding`), and the stale workflow (`stale`). The `full` preset writes
+  all of them, as before. Without `mkdocs`, `DOCS_URL` points at the README, and the audit accepts
+  the README's Quick Start and `make setup` as the corresponding evidence.
 - **Python: `make coverage` enforces a coverage floor** (`COV_FAIL_UNDER`, default 90) and CI runs
   `make coverage` instead of its own `pytest` line, so a local run and CI cannot disagree about what
   "covered enough" means.

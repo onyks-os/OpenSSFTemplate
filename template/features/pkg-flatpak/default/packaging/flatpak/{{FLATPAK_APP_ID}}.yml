@@ -1,0 +1,36 @@
+# Flatpak manifest for {{PROJECT_NAME}}.
+#
+#   make package-flatpak   # builds dist/{{PROJECT_DIST}}-<version>.flatpak
+#
+# The sandboxed build has no network: every dependency must be listed as a
+# source. For Python, flatpak-pip-generator writes those sources from a
+# requirements file; for Node, flatpak-node-generator from package-lock.json
+# (both in https://github.com/flatpak/flatpak-builder-tools). Add the generation
+# step to the flatpak-sources target in make/features/pkg-flatpak.mk.
+app-id: {{FLATPAK_APP_ID}}
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+# TODO(template): the program's command inside the sandbox.
+command: {{PROJECT_PKG}}
+
+# TODO(template): add the finish-args the program needs, e.g. --filesystem=home:ro.
+finish-args: []
+
+modules:
+  # TODO(template): one module per dependency source file, then the program's own.
+  - name: {{PROJECT_DIST}}
+    buildsystem: simple
+    build-commands:
+      # TODO(template): build and install into /app, e.g. for Python:
+      #   pip3 install --prefix=/app --no-deps --no-build-isolation .
+      - "false"
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - dist
+          - build-flatpak
+          - .flatpak-builder
+          - .flatpak-repo
+          - .cache

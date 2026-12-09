@@ -33,7 +33,7 @@ verify: lint test audit ## Full local gate — run this before every push
 
 pre-commit: lint test ## Fast pre-commit checks (lint + unit tests)
 
-ci-local: verify docs-build build ## Reproduce the full CI pipeline locally
+ci-local: verify build ## Reproduce the full CI pipeline locally (modules add their own steps)
 	@echo "======================================================================"
 	@echo "[$(PROJECT_SHORT)] Local CI pipeline PASSED."
 	@echo "======================================================================"

@@ -79,7 +79,7 @@ For each component, enumerate threats under **S**poofing, **T**ampering, **R**ep
 
 - Every release ships a `SHA256SUMS` file covering all artifacts.
 - Artifacts are signed with Sigstore keyless signing via the release workflow.
-- A CycloneDX SBOM is attached to each release.
+- Where the project publishes SBOMs, one per artifact, signed with it (`docs/sbom.md`).
 - Verification instructions: [`docs/verification.md`](verification.md).
 
 ### 5.2 Dependency Monitoring

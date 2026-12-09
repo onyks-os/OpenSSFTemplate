@@ -3,6 +3,8 @@
 # ---------------------------------------------------------------------------
 
 CARGO ?= cargo
+# What `make release-artifacts` must leave in dist/ (see make/release.mk).
+RELEASE_EXPECT := $(PROJECT_DIST) *.crate
 
 .PHONY: lang-setup lang-lint lang-format lang-test lang-test-integration lang-fuzz lang-audit lang-build lang-clean coverage doc
 
@@ -42,13 +44,18 @@ lang-audit:
 		echo "==> cargo-audit not found. Install: cargo install cargo-audit"; exit 1; \
 	fi
 
+# No step here may fail quietly: a binary that was not copied, or a .crate that
+# did not package, must stop the release instead of publishing without it.
+# --locked: the release builds exactly the Cargo.lock that was reviewed.
 lang-build:
 	@echo "==> [$(PROJECT_SHORT)] Building release binary..."
-	@$(CARGO) build --release
+	@$(CARGO) build --release --locked
 	@mkdir -p $(DIST_DIR)
-	@cp target/release/$(PROJECT_DIST) $(DIST_DIR)/ 2>/dev/null || true
-	@$(CARGO) package --allow-dirty --target-dir target/package >/dev/null 2>&1 || true
-	@cp target/package/package/*.crate $(DIST_DIR)/ 2>/dev/null || true
+	@cp target/release/$(PROJECT_DIST) $(DIST_DIR)/
+	@echo "==> [$(PROJECT_SHORT)] Packaging the .crate..."
+	@rm -f target/package/package/*.crate
+	@$(CARGO) package --locked --allow-dirty --target-dir target/package
+	@cp target/package/package/$(PROJECT_DIST)-$(VERSION).crate $(DIST_DIR)/
 
 lang-clean:
 	@$(CARGO) clean

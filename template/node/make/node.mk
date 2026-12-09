@@ -3,6 +3,8 @@
 # ---------------------------------------------------------------------------
 
 NPM ?= npm
+# What `make release-artifacts` must leave in dist/ (see make/release.mk).
+RELEASE_EXPECT := *.tgz
 
 .PHONY: lang-setup lang-lint lang-format lang-test lang-test-integration lang-fuzz lang-audit lang-build lang-clean coverage dev
 

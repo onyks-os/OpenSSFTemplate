@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "node_modules/**", "coverage/**", "docs/**"],
+    ignores: ["lib/**", "dist/**", "node_modules/**", "coverage/**", "docs/**"],
   },
   eslint.configs.recommended,
   // Type-aware rules catch a class of bugs that syntactic linting cannot see,

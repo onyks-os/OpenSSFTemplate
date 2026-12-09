@@ -44,6 +44,10 @@ lang-fuzz:
 lang-audit:
 	$(call _todo,audit)
 
+# What `make release-artifacts` must leave in dist/ (see make/release.mk).
+# TODO(template): name the artifacts lang-build writes, e.g. `*.tar.gz`.
+RELEASE_EXPECT :=
+
 lang-build:
 	@mkdir -p $(DIST_DIR)
 	$(call _todo,build)

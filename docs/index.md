@@ -40,8 +40,16 @@ so none of it has to be rewritten by hand a second time.
     ---
 
     `ci.yml`, `codeql.yml`, `scorecard.yml`, `dependency-review.yml`, `dco.yml`, `fuzzing.yml`,
-    `docs.yml`, `stale.yml`, and a `release.yml` that produces an SBOM, checksums and Sigstore
-    signatures.
+    and a `release.yml` that tests the tag, checksums and signs every artifact with Sigstore, and
+    takes its notes from the CHANGELOG.
+
+- **Modules**
+
+    ---
+
+    Chosen per repository: a documentation site, per-artifact SBOMs, continuous release
+    verification, reproducible-build checks, publishing to PyPI, npm or crates.io, and `.deb`,
+    `.rpm`, Arch and Flatpak packages — each one addable later, and absent without a trace.
 
 - **A Makefile Contract**
 
@@ -69,6 +77,7 @@ make audit REPO=../TransparentTorProxy
 | You want to | Read |
 | :--- | :--- |
 | Run the scaffolder | [Scaffold a Repository](usage.md) |
+| Choose what a repository includes | [Modules](modules.md) |
 | Know what each script and target does | [Interfaces](interfaces.md) |
 | See which variables get substituted | [Placeholders](placeholders.md) |
 | Compare `python`, `node`, `rust`, `generic` | [Language Profiles](profiles.md) |

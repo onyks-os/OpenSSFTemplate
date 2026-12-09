@@ -8,11 +8,14 @@ reference; [`usage.md`](usage.md) is the narrative walkthrough.
 | Target | What it does |
 | :--- | :--- |
 | `make help` | List every target with its description. The default goal. |
-| `make new TARGET=<dir> [PROFILE=<name>]` | Scaffold a repository. Never overwrites. |
+| `make new TARGET=<dir> [PROFILE=<name>]` | Scaffold a repository. Never overwrites. Takes `PRESET`, `FEATURES`, `WITH`, `WITHOUT`. |
 | `make dry-run TARGET=<dir> [PROFILE=<name>]` | Print what `new` would write, change nothing. |
+| `make add TARGET=<dir> FEATURE=<a,b>` | Add [modules](modules.md) to a repository scaffolded earlier: writes only their files. |
+| `make features [PROFILE=<name>]` | Print the module catalogue. |
 | `make audit [REPO=<dir>] [LEVEL=<level>]` | OpenSSF readiness report. Defaults to this repository. |
 | `make test` | The end-to-end suite: scaffold every profile, audit the output. |
-| `make check` | `check-shell` + `check-profiles` + `check-placeholders`. |
+| `make check` | `check-shell` + `check-profiles` + `check-features` + `check-placeholders`. |
+| `make check-features` | Assert every module's `feature.env` is complete and names only real modules and profiles. |
 | `make check-shell` | ShellCheck every script, or `bash -n` when it is not installed. |
 | `make check-profiles` | Assert every profile implements all nine `lang-*` targets. |
 | `make check-placeholders` | List every `{{VAR}}` used and fail on one nothing binds. |
@@ -30,7 +33,8 @@ make new TARGET=../MyTool PROFILE=python BOOTSTRAP_ARGS="--non-interactive --set
 
 ## `scripts/bootstrap.sh`
 
-Renders `template/common/` and `template/<profile>/` into a target directory.
+Renders `template/common/`, `template/<profile>/` and the chosen modules under
+`template/features/` into a target directory.
 
 ```
 scripts/bootstrap.sh --target <dir> [options]
@@ -40,6 +44,11 @@ scripts/bootstrap.sh --target <dir> [options]
 | :--- | :--- |
 | `--target <dir>` | **Required.** Destination directory, created if missing. |
 | `--profile <name>` | `python`, `node`, `rust`, or `generic`. Prompted for if omitted. |
+| `--preset <name>` | `minimal`, `standard` or `full` (the default): which [modules](modules.md) to start from. |
+| `--features <a,b>` | Exactly these modules; `""` for none. |
+| `--with <a,b>` / `--without <a,b>` | Add to, or remove from, the preset or recorded selection. |
+| `--add-feature <a,b>` | Add modules to a repository scaffolded earlier, from its `answers.env`; writes only their files. |
+| `--list-features` | Print the module catalogue (for `--profile`, if given) and exit. |
 | `--answers <file>` | Load answers from a previously written `answers.env`. |
 | `--set KEY=VALUE` | Override one variable. Repeatable. Wins over `--answers`. |
 | `--merge` | Skip files that already exist. This is the default; the flag states it. |
@@ -57,7 +66,8 @@ non-interactive mode, unreadable answers file), `2` a usage error.
 **Side effects**: writes into `--target` only. Also writes `<target>/.template/answers.env`, which
 records every resolved variable so the same scaffold can be replayed. Appends the profile's
 `.gitignore.append` fragment to `<target>/.gitignore`, guarded by a `# Profile: <name>` header so a
-second run does not duplicate it. Never fetches anything over the network.
+second run does not duplicate it; a module's `<path>.append` blocks are added to `<path>` the same
+way, under `# Module: <name>`. Never fetches anything over the network.
 
 ## `scripts/openssf-audit.sh`
 

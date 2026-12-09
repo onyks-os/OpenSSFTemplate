@@ -4,6 +4,7 @@
 #
 #   scripts/bootstrap.sh --target ../MyProject --profile python
 #   scripts/bootstrap.sh --target ../ExistingRepo --profile rust --merge
+#   scripts/bootstrap.sh --target ../MyProject --add-feature pkg-deb
 #
 # The script never overwrites an existing file unless --force is given, so it is
 # safe to run against a repository that already has content.
@@ -21,6 +22,9 @@ readonly TEMPLATE_DIR="${TEMPLATE_ROOT}/template"
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/render.sh
 source "${SCRIPT_DIR}/lib/render.sh"
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/features.sh
+source "${SCRIPT_DIR}/lib/features.sh"
 
 declare -A VARS=()
 
@@ -30,6 +34,13 @@ ANSWERS_FILE=""
 FORCE=0
 DRY_RUN=0
 INTERACTIVE=1
+PRESET=""
+FEATURES_ARG=""
+FEATURES_GIVEN=0
+WITH_ARG=""
+WITHOUT_ARG=""
+ADD_ARG=""
+LIST_FEATURES=0
 
 readonly C_BOLD=$'\033[1m' C_DIM=$'\033[2m' C_RED=$'\033[31m'
 readonly C_GREEN=$'\033[32m' C_YELLOW=$'\033[33m' C_CYAN=$'\033[36m' C_OFF=$'\033[0m'
@@ -47,6 +58,13 @@ Required:
 
 Options:
   --profile <name>      Language profile: python | node | rust | generic.
+  --preset <name>       Module preset: minimal | standard | full (default: full).
+  --features <a,b,...>  Exactly these modules, instead of a preset ("" for none).
+  --with <a,b,...>      Add modules to the preset or the recorded selection.
+  --without <a,b,...>   Remove modules from it.
+  --add-feature <a,b>   Add modules to a repository scaffolded earlier: writes
+                        only their files, and records them in its answers.env.
+  --list-features       Print the module catalogue (for --profile, if given).
   --answers <file>      Load answers from a previously generated answers.env.
   --set KEY=VALUE       Override a single variable (repeatable).
   --merge               Skip files that already exist in the target (default).
@@ -58,7 +76,9 @@ Options:
 Examples:
   scripts/bootstrap.sh --target ../NewTool --profile python
   scripts/bootstrap.sh --target ../USBGuardGUI --profile generic --merge
+  scripts/bootstrap.sh --target ../NewTool --profile rust --preset standard --with pkg-deb
   scripts/bootstrap.sh --target ../NewTool --answers ../NewTool/.template/answers.env --force
+  scripts/bootstrap.sh --target ../NewTool --add-feature mkdocs
 USAGE
 }
 
@@ -72,6 +92,13 @@ while [[ $# -gt 0 ]]; do
         --profile)         PROFILE="${2:?--profile needs a value}"; shift 2 ;;
         --answers)         ANSWERS_FILE="${2:?--answers needs a value}"; shift 2 ;;
         --set)             CLI_OVERRIDES+=("${2:?--set needs KEY=VALUE}"); shift 2 ;;
+        --preset)          PRESET="${2:?--preset needs a value}"; shift 2 ;;
+        # An empty list is meaningful here — no modules at all — so no :? guard.
+        --features)        FEATURES_ARG="${2-}"; FEATURES_GIVEN=1; shift 2 ;;
+        --with)            WITH_ARG+=" ${2:?--with needs a value}"; shift 2 ;;
+        --without)         WITHOUT_ARG+=" ${2:?--without needs a value}"; shift 2 ;;
+        --add-feature)     ADD_ARG+=" ${2:?--add-feature needs a value}"; shift 2 ;;
+        --list-features)   LIST_FEATURES=1; shift ;;
         # Skipping existing files is already the default; --merge says so out
         # loud at the call site and pairs with --force. It sets nothing.
         --merge)           shift ;;
@@ -83,8 +110,23 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+if (( LIST_FEATURES )); then
+    list_features "$PROFILE"
+    exit 0
+fi
+
 [[ -n "$TARGET" ]] || { usage; die "--target is required."; }
 [[ -t 0 ]] || INTERACTIVE=0
+
+# Adding a module to an existing repository replays its recorded answers, so the
+# module's files are rendered with the same identity as everything else there.
+if [[ -n "$ADD_ARG" ]]; then
+    ANSWERS_FILE="${ANSWERS_FILE:-${TARGET}/.template/answers.env}"
+    [[ -f "$ANSWERS_FILE" ]] \
+        || die "--add-feature needs the repository's answers: ${ANSWERS_FILE} not found (pass --answers)."
+    (( FEATURES_GIVEN )) || [[ -n "$PRESET$WITH_ARG$WITHOUT_ARG" ]] \
+        && die "--add-feature cannot be combined with --features, --preset, --with or --without."
+fi
 
 # ---------------------------------------------------------------------------
 # Answer collection
@@ -151,7 +193,7 @@ available_profiles() {
     local d name
     for d in "${TEMPLATE_DIR}"/*/; do
         name="$(basename "$d")"
-        case "$name" in common|licenses) continue ;; esac
+        case "$name" in common|licenses|features) continue ;; esac
         printf '%s ' "$name"
     done
 }
@@ -164,6 +206,48 @@ source "${TEMPLATE_DIR}/${PROFILE}/profile.env"
 for key in PRIMARY_LANGUAGE PRIMARY_LANGUAGE_LOGO MIN_LANG_VERSION CODEQL_LANGUAGE DEPENDABOT_ECOSYSTEM LINTER_NAME; do
     VARS[$key]="${VARS[$key]:-${!key}}"
 done
+
+# --- Modules -----------------------------------------------------------------
+# Precedence: --features, then the selection recorded in --answers, then the
+# preset (full unless told otherwise); --with and --without adjust whichever of
+# those applied. The picker only opens when nothing above settled the question.
+declare -a NEW_FEATURES=()
+if [[ -n "$ADD_ARG" ]]; then
+    previous="${VARS[FEATURES]:-}"
+    # shellcheck disable=SC2046,SC2086 # word splitting is the point: one argument per module
+    selected="$(resolve_features "$PROFILE" ${previous} $(split_words "$ADD_ARG") | tr '\n' ' ')"
+    for name in $selected; do
+        in_words "$name" "$previous" || NEW_FEATURES+=("$name")
+    done
+    (( ${#NEW_FEATURES[@]} > 0 )) || die "Nothing to add: $(split_words "$ADD_ARG") already present."
+else
+    if (( FEATURES_GIVEN )); then
+        requested="$(split_words "$FEATURES_ARG")"
+    elif [[ -n "${VARS[FEATURES]+set}" && -z "$PRESET" ]]; then
+        requested="${VARS[FEATURES]}"
+    else
+        requested="$(preset_features "${PRESET:-full}" "$PROFILE" | tr '\n' ' ')"
+        if (( INTERACTIVE )) && [[ -z "$WITH_ARG$WITHOUT_ARG" ]]; then
+            requested="$(choose_features "$PROFILE" "$requested")"
+        fi
+    fi
+    requested="${requested} $(split_words "$WITH_ARG")"
+    excluded="$(split_words "$WITHOUT_ARG")"
+    kept=""
+    for name in $requested; do
+        in_words "$name" "$excluded" || kept+=" ${name}"
+    done
+    # shellcheck disable=SC2086 # word splitting is the point: one argument per module
+    selected="$(resolve_features "$PROFILE" $kept | tr '\n' ' ')"
+    check_exclusions "$selected" "$excluded"
+    for name in $selected; do
+        in_words "$name" "$kept" || log "${C_DIM}Adding ${name}: required by the selected modules.${C_OFF}"
+    done
+    # shellcheck disable=SC2206 # the list is space-separated module names
+    NEW_FEATURES=($selected)
+fi
+VARS[FEATURES]="$(printf '%s' "${selected% }" | sed 's/^ *//')"
+has_feature() { in_words "$1" "${VARS[FEATURES]}"; }
 
 # --- Identity ----------------------------------------------------------------
 default_slug="$(basename "$(cd "$(dirname "$TARGET")" 2>/dev/null && pwd || echo .)/$(basename "$TARGET")")"
@@ -200,14 +284,31 @@ ask LICENSE_ID     "SPDX license identifier"             "MIT"
 
 printf '\n%s%s%s\n' "${C_BOLD}" "Release & documentation" "${C_OFF}"
 ask VERSION        "Initial version"                     "0.1.0"
-ask DOCS_SLUG      "Documentation path segment"          "$(slugify "${VARS[PROJECT_SHORT]}")"
+if has_feature mkdocs; then
+    ask DOCS_SLUG  "Documentation path segment"          "$(slugify "${VARS[PROJECT_SHORT]}")"
+fi
+if has_feature pkg-flatpak; then
+    # Reverse DNS, and no hyphens: Flathub asks for underscores in their place.
+    ask FLATPAK_APP_ID "Flatpak application ID" \
+        "io.github.$(printf '%s' "${VARS[GITHUB_OWNER]}" | tr -c 'A-Za-z0-9_\n' '_').$(printf '%s' "${VARS[PROJECT_SLUG]}" | tr -c 'A-Za-z0-9_\n' '_')"
+fi
 ask OPENSSF_PROJECT_ID "OpenSSF Best Practices project ID (0 if not registered yet)" "0"
 
 # --- Derived values ----------------------------------------------------------
 VARS[COPYRIGHT_YEAR]="${VARS[COPYRIGHT_YEAR]:-$(date +%Y)}"
 VARS[DATE]="${VARS[DATE]:-$(date +%Y-%m-%d)}"
-VARS[DOCS_URL]="${VARS[DOCS_URL]:-https://${VARS[GITHUB_OWNER]}.github.io/${VARS[DOCS_SLUG]}/}"
-VARS[DOCS_SITE_DIR]="${VARS[DOCS_SITE_DIR]:-../${VARS[GITHUB_OWNER]}.github.io/${VARS[DOCS_SLUG]}}"
+# Without a documentation site, the README is the documentation: manifests and
+# CITATION.cff point there instead of at a GitHub Pages URL that will never exist.
+readonly README_URL="https://github.com/${VARS[GITHUB_OWNER]}/${VARS[PROJECT_SLUG]}#readme"
+if has_feature mkdocs; then
+    # A repository scaffolded without the site and given it later still has the
+    # README fallback recorded; the site's own URL replaces it.
+    [[ "${VARS[DOCS_URL]:-}" == "$README_URL" ]] && unset 'VARS[DOCS_URL]'
+    VARS[DOCS_URL]="${VARS[DOCS_URL]:-https://${VARS[GITHUB_OWNER]}.github.io/${VARS[DOCS_SLUG]}/}"
+    VARS[DOCS_SITE_DIR]="${VARS[DOCS_SITE_DIR]:-../${VARS[GITHUB_OWNER]}.github.io/${VARS[DOCS_SLUG]}}"
+else
+    VARS[DOCS_URL]="${VARS[DOCS_URL]:-$README_URL}"
+fi
 VARS[PROJECT_ENV_PREFIX]="${VARS[PROJECT_ENV_PREFIX]:-$(printf '%s' "${VARS[PROJECT_SHORT]}" | tr '[:lower:]-' '[:upper:]_')}"
 # py310 / py311 style target for Ruff.
 VARS[PY_TARGET]="${VARS[PY_TARGET]:-$(printf '%s' "${VARS[MIN_LANG_VERSION]}" | tr -d '.')}"
@@ -239,16 +340,59 @@ is_skeleton() {
     return 1
 }
 
+# Source-relative paths copy_tree must leave alone: a module's profile directory
+# overrides its common directory file by file.
+declare -A COPY_SKIP=()
+# The module being copied, while copy_features runs: names the block that an
+# `.append` file adds, so the same block is never added twice.
+CURRENT_MODULE=""
+
+# append_block <src> <dst> <rel> — add a module's rendered block to the end of an
+# existing file (a Cargo.toml table, .gitignore lines), under a `# Module:` line
+# that marks it as added. Every file that takes a block uses `#` comments.
+append_block() {
+    local src="$1" dst="$2" rel="$3" header="# Module: ${CURRENT_MODULE}" block
+    if [[ -f "$dst" ]] && grep -qxF "$header" "$dst"; then
+        SKIPPED_FILES+=("${rel} (block already present)"); (( skipped += 1 ))
+        return 0
+    fi
+    if (( DRY_RUN )); then
+        printf '  %swould append to%s %s\n' "${C_DIM}" "${C_OFF}" "$rel"
+        (( written += 1 ))
+        return 0
+    fi
+    IFS= read -r -d '' block < "$src" || true
+    mkdir -p "$(dirname "$dst")"
+    # A file without a trailing newline would weld the header onto its last line.
+    local gap=""
+    if [[ -s "$dst" ]]; then
+        gap=$'\n'
+        [[ -n "$(tail -c 1 "$dst")" ]] && gap=$'\n\n'
+    fi
+    { printf '%s%s\n' "$gap" "$header"; render_string "$block"; } >> "$dst"
+    WRITTEN_FILES+=("$dst")
+    (( written += 1 ))
+}
+
 copy_tree() {
     local src_root="$1" rel dst
     [[ -d "$src_root" ]] || return 0
     while IFS= read -r -d '' src; do
         rel="${src#"$src_root"/}"
-        # Profile metadata and gitignore fragments are handled separately.
+        # Profile and module metadata is not copied, and neither is a profile's
+        # gitignore fragment, which is appended separately. A module's
+        # .gitignore.append is an ordinary `.append` block, handled below.
         case "$rel" in
-            profile.env|.gitignore.append) continue ;;
+            profile.env|feature.env) continue ;;
+            .gitignore.append) [[ -n "$CURRENT_MODULE" ]] || continue ;;
         esac
+        [[ -n "${COPY_SKIP[$rel]:-}" ]] && continue
         rel="$(render_path "$rel")"
+        # Inside a module, <file>.append adds a block to <file> instead of writing it.
+        if [[ -n "$CURRENT_MODULE" && "$rel" == *.append ]]; then
+            append_block "$src" "${TARGET}/${rel%.append}" "${rel%.append}"
+            continue
+        fi
         if is_skeleton "$rel"; then
             SKIPPED_FILES+=("$rel")
             (( skipped += 1 ))
@@ -271,7 +415,50 @@ copy_tree() {
     done < <(find "$src_root" -type f -print0)
 }
 
+# append_gitignore <fragment> <header> — once per header, however often it runs.
+append_gitignore() {
+    local fragment="$1" header="$2"
+    [[ -f "$fragment" && $DRY_RUN -eq 0 ]] || return 0
+    grep -qxF "$header" "${TARGET}/.gitignore" 2>/dev/null && return 0
+    # A hand-written .gitignore often has no trailing newline, which would
+    # otherwise weld the header onto the last existing rule.
+    if [[ -s "${TARGET}/.gitignore" ]] && [[ -n "$(tail -c 1 "${TARGET}/.gitignore")" ]]; then
+        printf '\n' >> "${TARGET}/.gitignore"
+    fi
+    { printf '\n%s\n' "$header"; cat "$fragment"; } >> "${TARGET}/.gitignore"
+}
+
+# copy_features <name>... — for each module, its <profile>/ directory, or its
+# default/ directory when it has none for this profile; then its common/ files,
+# except those the first directory already provided. That is how a module ships a
+# working implementation for one language and a documented skeleton for the rest.
+copy_features() {
+    local name dir own rel
+    for name in "$@"; do
+        dir="$(features_dir)/${name}"
+        CURRENT_MODULE="$name"
+        own="${dir}/${PROFILE}"
+        [[ -d "$own" ]] || own="${dir}/default"
+        copy_tree "$own"
+        COPY_SKIP=()
+        if [[ -d "$own" ]]; then
+            while IFS= read -r -d '' rel; do
+                COPY_SKIP["${rel#"${own}"/}"]=1
+            done < <(find "$own" -type f -print0)
+        fi
+        copy_tree "${dir}/common"
+        COPY_SKIP=()
+        CURRENT_MODULE=""
+    done
+}
+
+if [[ -n "$ADD_ARG" ]]; then
+    log "Adding ${C_BOLD}${NEW_FEATURES[*]}${C_OFF} to ${TARGET}"
+    copy_features "${NEW_FEATURES[@]}"
+else
+
 log "Scaffolding ${C_BOLD}${VARS[PROJECT_NAME]}${C_OFF} (${PROFILE}) into ${TARGET}"
+log "Modules: ${VARS[FEATURES]:-none}"
 copy_tree "${TEMPLATE_DIR}/common"
 
 # The profile skeleton is a runnable example: a package with a CLI entry point
@@ -291,20 +478,10 @@ done
 copy_tree "${TEMPLATE_DIR}/${PROFILE}"
 
 # --- .gitignore: base + profile fragment -------------------------------------
-gitignore_append="${TEMPLATE_DIR}/${PROFILE}/.gitignore.append"
-if [[ -f "$gitignore_append" && $DRY_RUN -eq 0 ]]; then
-    if ! grep -q "^# Profile: ${PROFILE}$" "${TARGET}/.gitignore" 2>/dev/null; then
-        # A hand-written .gitignore often has no trailing newline, which would
-        # otherwise weld the profile header onto the last existing rule.
-        if [[ -s "${TARGET}/.gitignore" ]] && [[ -n "$(tail -c 1 "${TARGET}/.gitignore")" ]]; then
-            printf '\n' >> "${TARGET}/.gitignore"
-        fi
-        {
-            printf '\n# Profile: %s\n' "$PROFILE"
-            cat "$gitignore_append"
-        } >> "${TARGET}/.gitignore"
-    fi
-fi
+append_gitignore "${TEMPLATE_DIR}/${PROFILE}/.gitignore.append" "# Profile: ${PROFILE}"
+
+# --- Modules ------------------------------------------------------------------
+copy_features "${NEW_FEATURES[@]}"
 
 # --- LICENSE ------------------------------------------------------------------
 license_src="${TEMPLATE_DIR}/licenses/${VARS[LICENSE_ID]}.txt"
@@ -321,6 +498,8 @@ if [[ -f "$license_src" ]]; then
 elif [[ ! -e "${TARGET}/LICENSE" ]]; then
     warn "No bundled text for '${VARS[LICENSE_ID]}'. Fetch it from https://spdx.org/licenses/${VARS[LICENSE_ID]}.html and save it as LICENSE."
 fi
+
+fi  # end of the full scaffold; --add-feature writes only the modules above
 
 # --- Record the answers for later replays ------------------------------------
 if (( ! DRY_RUN )); then
@@ -361,6 +540,13 @@ if (( ! DRY_RUN )); then
         todos="$({ grep -Io 'TODO(template)' "${WRITTEN_FILES[@]}" 2>/dev/null || true; } | wc -l)"
     fi
     printf '\n%sNext steps%s\n' "${C_BOLD}" "${C_OFF}"
+    if [[ -n "$ADD_ARG" ]]; then
+        printf '  1. cd %s && git status      # review what %s added\n' "$TARGET" "${NEW_FEATURES[*]}"
+        printf '  2. make todo                  # %s section(s) the new files ask you to fill in\n' "$todos"
+        printf '  3. git add -A && git commit -s -m "chore: add %s from TemplateRepository"\n' "${NEW_FEATURES[*]}"
+        printf '\n'
+        exit 0
+    fi
     printf '  1. cd %s\n' "$TARGET"
     printf '  2. git init && git add -A && git commit -s -m "chore: scaffold from TemplateRepository"\n'
     printf '  3. make setup && make install-hooks\n'

@@ -71,6 +71,16 @@ contains() {
     fi
 }
 
+# contains_any <criterion> <hint> <regex> <file>... — the first file that matches.
+contains_any() {
+    local name="$1" hint="$2" pattern="$3"; shift 3
+    local f
+    for f in "$@"; do
+        [[ -f "${REPO}/${f}" ]] && grep -qiE "$pattern" "${REPO}/${f}" && { ok "$name" "$f"; return 0; }
+    done
+    no "$name" "$hint"
+}
+
 # glob_any <criterion> <hint> <glob>
 glob_any() {
     local name="$1" hint="$2" pattern="$3"
@@ -151,17 +161,25 @@ glob_any "dco_enforced"                         "add .github/workflows/dco.yml" 
 section "SILVER — Documentation"
 have     "documentation_architecture"           "docs/architecture.md"
 have     "documentation_security"               "docs/security-assessment.md"
-have     "documentation_quick_start"            "docs/web/tutorials/quickstart.md"
+# A quick start is a quick start wherever it lives: the documentation site's
+# tutorial when the project has a site, the README's section when it does not.
+if [[ -e "${REPO}/docs/web/tutorials/quickstart.md" ]]; then
+    ok   "documentation_quick_start"            "docs/web/tutorials/quickstart.md"
+else
+    contains "documentation_quick_start"        "README.md" "^#+ .*quick ?start" \
+                                                "add a Quick Start section to README.md"
+fi
 have     "documentation_roadmap"                "ROADMAP.md"
 have     "documentation_achievements (ADRs)"    "docs/decisions"
-have     "installation_development_quick"       "mkdocs.yml"
+contains_any "installation_development_quick"   "add a one-command setup target (make setup)" \
+                                                "^setup:" "Makefile" "make/common.mk"
 
 section "SILVER — Supply chain & release integrity"
 glob_any "signed_releases"                      "add .github/workflows/release.yml" ".github/workflows/release.yml"
 contains "signed_releases (cryptographic)"      ".github/workflows/release.yml" "sigstore|gpg|cosign" \
                                                 "sign release artifacts (Sigstore) in release.yml"
-contains "sbom (bill of materials)"             ".github/workflows/release.yml" "sbom|cyclonedx|cdxgen" \
-                                                "generate an SBOM in release.yml"
+contains_any "sbom (bill of materials)"         "generate an SBOM for each release artifact (module: sbom)" \
+                                                "sbom|cyclonedx|cdxgen" "make/features/sbom.mk" ".github/workflows/release.yml"
 have     "dependency_policy"                    "DEPENDENCIES.md"
 have     "secrets_policy"                       "SECRETS_POLICY.md"
 have     "sca_policy"                           "SCA_POLICY.md"

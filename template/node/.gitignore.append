@@ -15,3 +15,5 @@ pnpm-debug.log*
 .nuxt/
 .svelte-kit/
 .vite/
+# TypeScript output (tsconfig.json outDir); dist/ holds only release artifacts.
+/lib/

@@ -1,0 +1,136 @@
+name: Publish (PyPI)
+
+# Publishes the wheel and sdist attached to the GitHub Release — the exact bytes
+# release.yml signed, verified against that signature first. Rebuilding here
+# would put a different artifact on PyPI than the one the signature attests to,
+# under the same version.
+#
+# TestPyPI first, then an installed smoke test of what actually landed there,
+# then PyPI: a broken distribution is caught on the index nobody depends on.
+#
+# Trusted Publishing: no token is stored anywhere. Configure, on both
+# https://test.pypi.org and https://pypi.org, a publisher for this repository,
+# workflow `publish-pypi.yml`, and the environments `testpypi` and `pypi`.
+# docs/publishing.md walks through it.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    name: Fetch the signed distributions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # scripts/release-wait.sh stops early if the Release run failed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the Sigstore client
+        run: pip install "sigstore==4.5.0"
+
+      - name: Wait for the release, then download and verify its distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-wait.sh "$GITHUB_REF_NAME" '*.whl' '*.tar.gz'
+          scripts/release-fetch.sh "$GITHUB_REF_NAME" dist '*.whl' '*.tar.gz'
+          rm -rf dist/.sigstore
+          ls -la dist/
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  testpypi:
+    name: Publish to TestPyPI
+    needs: fetch
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/{{PROJECT_DIST}}
+    permissions:
+      id-token: write   # Trusted Publishing: a short-lived OIDC token, no stored secret
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: python-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # A re-run of a tag already on TestPyPI is a no-op here, not a failure:
+          # TestPyPI is the rehearsal.
+          skip-existing: true
+
+  smoke-test:
+    name: Install from TestPyPI and smoke test
+    needs: testpypi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      # The index takes a moment to serve a new file: poll, do not guess a sleep.
+      - name: Install the published version from TestPyPI
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in $(seq 1 20); do
+            if pip install --index-url https://test.pypi.org/simple/ \
+                 --extra-index-url https://pypi.org/simple/ "{{PROJECT_DIST}}==$version"; then
+              exit 0
+            fi
+            echo "Not installable yet (attempt $attempt/20), retrying in 15s..."
+            sleep 15
+          done
+          echo "::error::{{PROJECT_DIST}}==$version never became installable from TestPyPI"
+          exit 1
+
+      # Not merely uploaded but usable: the console script runs and reports the
+      # version the tag names.
+      - name: Smoke test the installed package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          output="$({{PROJECT_PKG}} --version)"
+          echo "$output"
+          case "$output" in
+            *"$version"*) ;;
+            *) echo "::error::installed {{PROJECT_PKG}} reports '$output', not $version"; exit 1 ;;
+          esac
+
+  pypi:
+    name: Publish to PyPI
+    needs: smoke-test
+    # A pre-release (v1.2.0-rc.1) stops at TestPyPI.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/{{PROJECT_DIST}}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: python-distributions
+          path: dist/
+
+      # No skip-existing on purpose: a version already on PyPI means something is
+      # wrong with this release, and must fail loudly.
+      - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
