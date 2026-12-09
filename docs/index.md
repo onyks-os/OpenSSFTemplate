@@ -1,12 +1,12 @@
-# TemplateRepository
+# OpenSSFTemplate
 
-TemplateRepository is a scaffolder. It renders the layer every serious repository needs — governance,
+OpenSSFTemplate is a scaffolder. It renders the layer every serious repository needs — governance,
 security policy, CI, release automation, and a documentation site — into a new or existing project,
 so none of it has to be rewritten by hand a second time.
 
 [Scaffold a Repository](usage.md){ .md-button .md-button--primary }
 [Language Profiles](profiles.md){ .md-button }
-[GitHub Repository](https://github.com/onyks-os/TemplateRepository){ .md-button }
+[GitHub Repository](https://github.com/onyks-os/OpenSSFTemplate){ .md-button }
 
 ---
 

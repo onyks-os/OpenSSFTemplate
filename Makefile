@@ -1,4 +1,4 @@
-# TemplateRepository — scaffolder for new repositories.
+# OpenSSFTemplate — scaffolder for new repositories.
 #
 # This Makefile drives the template itself. The Makefile that ends up *inside*
 # a generated repository is template/common/Makefile.
@@ -16,7 +16,7 @@ PROFILES     := $(notdir $(patsubst %/,%,$(filter-out $(TEMPLATE_DIR)/common/ $(
 ##@ General
 
 help: ## Show this help
-	@printf "\n\033[1mTemplateRepository\033[0m — scaffold a repository that is OSS-ready from commit one\n\n"
+	@printf "\n\033[1mOpenSSFTemplate\033[0m — scaffold a repository that is OSS-ready from commit one\n\n"
 	@awk 'BEGIN {FS = ":.*##"} \
 		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next } \
 		/^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2 } \
@@ -152,7 +152,7 @@ MKDOCS ?= $(shell command -v mkdocs 2>/dev/null || echo mkdocs)
 docs: docs-build ## Alias for docs-build
 
 docs-build: docs-sync ## Build the MkDocs documentation site
-	@echo "==> [TemplateRepository] Building MkDocs site..."
+	@echo "==> [OpenSSFTemplate] Building MkDocs site..."
 	@if command -v mkdocs >/dev/null 2>&1; then \
 		$(MKDOCS) build --strict; \
 	else \
@@ -161,7 +161,7 @@ docs-build: docs-sync ## Build the MkDocs documentation site
 	fi
 
 docs-serve: ## Serve the documentation with live reload on :8000
-	@echo "==> [TemplateRepository] Starting MkDocs dev server (http://127.0.0.1:8000)..."
+	@echo "==> [OpenSSFTemplate] Starting MkDocs dev server (http://127.0.0.1:8000)..."
 	@if command -v mkdocs >/dev/null 2>&1; then \
 		$(MKDOCS) serve; \
 	else \
@@ -173,7 +173,7 @@ docs-serve: ## Serve the documentation with live reload on :8000
 # pattern on line *two*, so a CHANGELOG whose first line is already
 # "# Changelog" never matches and the whole file is deleted.
 docs-sync: ## Mirror the root CHANGELOG into the documentation site
-	@echo "==> [TemplateRepository] Syncing CHANGELOG into the docs site..."
+	@echo "==> [OpenSSFTemplate] Syncing CHANGELOG into the docs site..."
 	@mkdir -p docs/release-notes
 	@{ \
 		echo "# Release Notes & Changelog"; \

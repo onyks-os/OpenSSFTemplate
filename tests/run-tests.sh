@@ -90,7 +90,7 @@ scaffold_bare() {
 reports()     { printf '%s' "$2" | grep -q "✘.*$1"; }
 asks_human()  { printf '%s' "$2" | grep -q "?.*$1"; }
 
-printf '%s%s%s\n' "${C_BOLD}" "TemplateRepository test suite" "${C_OFF}"
+printf '%s%s%s\n' "${C_BOLD}" "OpenSSFTemplate test suite" "${C_OFF}"
 printf '%s%s%s\n' "${C_DIM}" "workdir: ${WORK}" "${C_OFF}"
 
 # ---------------------------------------------------------------------------
@@ -282,6 +282,15 @@ for profile in "${PROFILES[@]}"; do
 done
 check "every profile implements the full lang-* contract" "gaps:${contract_gaps}" \
     test -z "$contract_gaps"
+
+# An agent follows AGENTS.md literally: a target it names that does not exist
+# sends it improvising tool invocations CI never runs.
+agent_gaps=""
+while read -r target; do
+    grep -qE "^${target}:" "${REPO_ROOT}"/template/common/Makefile "${REPO_ROOT}"/template/common/make/*.mk \
+        || agent_gaps+=" ${target}"
+done < <(grep -o '`make [a-z-]*' "${REPO_ROOT}/template/common/AGENTS.md" | sed 's/`make //' | sort -u)
+check "every make target AGENTS.md names exists" "missing:${agent_gaps}" test -z "$agent_gaps"
 
 # ---------------------------------------------------------------------------
 describe "Structured files — in the sources, and in what they render to"
