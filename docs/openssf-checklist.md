@@ -52,7 +52,7 @@ because a checklist that lies to you is worse than no checklist.
 | `documentation_quick_start` | `docs/web/tutorials/quickstart.md` | Fill it in |
 | `documentation_roadmap` | `ROADMAP.md` | Fill it in |
 | `documentation_achievements` | `docs/decisions/` | Write ADRs as you go — `make adr` |
-| `signed_releases` | Sigstore keyless signing in `release.yml` | — |
+| `signed_releases` | Sigstore keyless signing and SLSA provenance in `release.yml` | — |
 | `sbom` | CycloneDX generation in `release.yml` | — |
 | `dependency_policy` | `DEPENDENCIES.md`, `SCA_POLICY.md` | Fill in the dependency tables |
 | `secrets_policy` | `SECRETS_POLICY.md`, `make lint-secrets` | Enable push protection |
@@ -72,7 +72,7 @@ files:
 | Criterion | Status |
 | :-------- | :----- |
 | `bus_factor >= 2` | **MANUAL** — recruit a second maintainer, then list them in `MAINTAINERS.md` |
-| `code_review_standards`, all changes reviewed | **MANUAL** — enable branch protection requiring review |
+| `code_review_standards`, all changes reviewed | **MANUAL** — with a second maintainer, `make rulesets APPLY=1 APPROVALS=1` |
 | `test_statement_coverage_90`, `test_branch_coverage_80` | **MANUAL** — `make coverage` |
 | `build_reproducible` | Partly: `docs/verification.md` documents the procedure; you must confirm and state the result |
 | `hardening` | `SAST_POLICY.md`, workflow permissions declared read-only by default |

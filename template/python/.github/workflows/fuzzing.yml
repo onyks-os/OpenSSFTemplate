@@ -22,11 +22,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+          cache-dependency-path: requirements/dev.txt
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: make install-locked
 
       # Scheduled runs get a much larger budget than PR runs, so pull requests
       # stay fast while the weekly job explores deeply.

@@ -57,6 +57,9 @@ The rationale for each accepted dependency is recorded in the tables above.
 - **Applications**: dependencies are pinned to exact versions in the lockfile, which is committed.
 - **Libraries**: dependencies declare a minimum version and an upper bound at the next major.
 - **CI actions**: pinned to a full commit SHA.
+- **Python tools and environments**: locked with the SHA-256 of every file, and installed with
+  `--require-hashes`. After changing a dependency, run `make locks` (needs
+  [uv](https://docs.astral.sh/uv/)) and commit the result.
 
 ### 2.3 Vulnerability Monitoring & Remediation
 

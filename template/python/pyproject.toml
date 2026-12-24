@@ -33,6 +33,9 @@ dev = [
     "build>=1.0.0",
     "twine>=5.0.0",
     "bump-my-version>=1.0.0",
+    # The build backend, so that builds use the locked copy instead of downloading one.
+    "hatchling>=1.25.0",
+    "editables>=0.5",
 ]
 
 [project.urls]

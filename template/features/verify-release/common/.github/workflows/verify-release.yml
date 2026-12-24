@@ -15,7 +15,8 @@ name: Verify release
 # - on demand, for any tag.
 
 on:
-  workflow_run:
+  # Runs the default branch's code on public release assets, with a read-only token.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
     workflows: ["Release", "Package (deb)", "Package (rpm)", "Package (Arch)", "Package (Flatpak)",
                 "Publish (PyPI)", "Publish (npm)", "Publish (crates.io)"]
     types: [completed]
@@ -59,7 +60,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the Sigstore client
-        run: pip install "sigstore==4.5.0"
+        run: pip install --require-hashes -r .github/requirements/sigstore.txt
 
       # Values from the event go through env, never into the script text.
       - name: Resolve the tag to verify

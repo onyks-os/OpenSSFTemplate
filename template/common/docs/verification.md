@@ -51,7 +51,19 @@ gh attestation verify <artifact> \
   --source-ref refs/tags/v{{VERSION}}
 ```
 
-## 5. Reproducing the Build
+## 5. How the Release Job Is Isolated
+
+`release.yml` builds and tests with a read-only token. A second job signs and publishes: it does not
+check out the repository and runs neither project code nor its dependencies, so a compromised
+dependency cannot reach the signing identity.
+
+Jobs that can sign or publish also run
+[harden-runner](https://github.com/step-security/harden-runner), which records their outbound
+connections and reports them to StepSecurity. It ships in `audit` mode, which blocks nothing. After
+the first release, open the report linked from the run's summary, copy the endpoints it lists into
+`allowed-endpoints`, and set `egress-policy: block`.
+
+## 6. Reproducing the Build
 
 ```bash
 git clone --branch v{{VERSION}} https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}.git

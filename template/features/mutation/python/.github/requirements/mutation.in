@@ -1,0 +1,2 @@
+# Mutation testing: make mutation. Lock: make locks.
+mutmut==3.10.0

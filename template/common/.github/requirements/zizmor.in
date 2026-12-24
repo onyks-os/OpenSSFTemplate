@@ -1,0 +1,3 @@
+# Workflow linter: .github/workflows/zizmor.yml. Lock: make locks.
+# python: 3.12
+zizmor==1.33.1

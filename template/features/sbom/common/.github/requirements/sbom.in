@@ -1,0 +1,2 @@
+# SBOM schema validator: make sbom-validate. Lock: make locks.
+cyclonedx-python-lib[json-validation]==11.12.0

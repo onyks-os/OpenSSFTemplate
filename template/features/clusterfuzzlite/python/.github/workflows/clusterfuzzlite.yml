@@ -1,0 +1,36 @@
+name: ClusterFuzzLite
+
+# Coverage-guided fuzzing of the targets in .clusterfuzzlite/: two minutes on a
+# pull request, twenty every week.
+
+on:
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: '15 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  fuzz:
+    name: Coverage-guided fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Build the fuzzers
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: python
+          github-token: ${{ github.token }}
+          sanitizer: address
+
+      - name: Run the fuzzers
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ github.token }}
+          fuzz-seconds: ${{ github.event_name == 'pull_request' && 120 || 1200 }}
+          mode: ${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }}
+          sanitizer: address

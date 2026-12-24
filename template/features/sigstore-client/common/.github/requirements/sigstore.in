@@ -1,0 +1,2 @@
+# Sigstore client that verifies releases before publishing them. Lock: make locks.
+sigstore==4.5.0

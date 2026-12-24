@@ -34,12 +34,19 @@ jobs:
       actions: read     # scripts/release-wait.sh stops early if the Release run failed
       id-token: write   # Trusted Publishing via OIDC
     steps:
+      # Records every outbound connection of this job, which can sign or publish.
+      # `audit` only reports; docs/verification.md says how to move to `block`.
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0   # SOURCE_DATE_EPOCH comes from the tagged commit
 
-      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
 
@@ -48,7 +55,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the Sigstore client
-        run: pip install "sigstore==4.5.0"
+        run: pip install --require-hashes -r .github/requirements/sigstore.txt
 
       - name: Wait for the release, then download and verify the .crate
         env:

@@ -11,7 +11,8 @@
 
 ## Remediation Process
 
-1. Dependabot automatically opens a pull request with the update.
+1. Dependabot automatically opens a pull request with the update. Security updates open at once;
+   ordinary version updates wait seven days, so that a compromised release is usually withdrawn first.
 2. The pull request is merged once CI passes.
 3. If the update is not possible (for example a breaking change), we evaluate a backported patch or
    isolation of the dependency, and document the accepted risk in

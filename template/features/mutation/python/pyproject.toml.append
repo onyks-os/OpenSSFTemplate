@@ -1,0 +1,3 @@
+[tool.mutmut]
+# Narrow this to the modules where a bug matters most: a run takes minutes.
+source_paths = ["{{PROJECT_PKG}}/"]

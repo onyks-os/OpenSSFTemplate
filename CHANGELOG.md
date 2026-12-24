@@ -22,6 +22,28 @@ overwritten.
 - **A tag that is not on `main` does not release.**
 - **SLSA build provenance** for everything `release.yml` publishes, in public repositories.
 - **Dependabot waits seven days** before proposing a new version. Security updates do not wait.
+- **`pypa/gh-action-pypi-publish` 1.14.2 → 1.14.3**, which fixes GHSA-5xjx-3w67-w9x9.
+- **Everything `pip` installs in a workflow is locked with hashes**: the Python profile's environment
+  (`requirements/`), the documentation toolchain, and each tool under `.github/requirements/`.
+- **The TestPyPI smoke test no longer resolves dependencies from TestPyPI**, where anyone could
+  register one with a higher version.
+- **harden-runner**, in audit mode, on the jobs that build the release, sign or publish.
+
+### Added
+
+- **`zizmor.yml`**: static analysis of the workflows on every pull request, and `make lint-workflows`.
+  This repository's CI runs it on what every profile generates.
+- **`make rulesets`**: GitHub rulesets for `main` and `v*` tags. Shows the change; `APPLY=1` makes it.
+- **`make locks`**, and `make update-locks` for the locks the template ships.
+- **`mutation`** (python): weekly mutation testing with a score floor.
+- **`clusterfuzzlite`** (python): coverage-guided fuzzing with Atheris.
+- **`verify-release` checks the build provenance** of every asset whose workflow attested it.
+
+### Changed
+
+- **Python: `make setup` and CI install from `requirements/dev.txt`.** After changing a dependency in
+  `pyproject.toml`, run `make locks`; `pip check` fails until you do.
+- The test suite scaffolds in parallel: about 16 seconds instead of 100, on 12 cores.
 
 ### Fixed
 

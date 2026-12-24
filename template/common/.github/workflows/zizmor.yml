@@ -1,0 +1,38 @@
+name: Workflow security
+
+# Static analysis of the workflows and of dependabot.yml: script injection, cache
+# poisoning in a release, credentials left behind by a checkout, dangerous
+# triggers, unpinned or known-vulnerable actions. Fix a finding, or ignore it
+# inline (`# zizmor: ignore[rule]`) with the reason next to it.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install zizmor
+        run: |
+          pip install --require-hashes --only-binary=:all: -r .github/requirements/zizmor.txt
+
+      # The token lets the online audits resolve pinned commits and advisories.
+      - name: Audit the workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --format github --min-severity low .github/

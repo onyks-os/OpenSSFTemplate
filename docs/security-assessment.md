@@ -110,6 +110,7 @@ The mitigations are layered because a single one would rot:
   privileged trigger. It cannot see that a `make test` target in a generated repository was later
   pointed at a script the pull request controls. `pull_request_target` is reported to a human for
   exactly this reason.
-- **Pin freshness is manual.** Dependabot cannot see the workflows under `template/`.
-  `make check-pins` reports staleness, but somebody has to run it.
+- **Pin freshness is manual.** Dependabot cannot see the workflows and lock files under `template/`.
+  `make check-pins` reports stale actions and `make update-locks UPGRADE=1` moves the locks, but
+  somebody has to run them. CI's zizmor job fails on a pinned action with a known vulnerability.
 - **Bus factor is one.** Acknowledged in the OpenSSF gold criteria as unmet.

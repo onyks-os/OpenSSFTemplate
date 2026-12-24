@@ -135,12 +135,9 @@ Then, on GitHub:
 1. Enable **private vulnerability reporting** (Settings → Code security). `SECURITY.md` already
    points at it.
 2. Enable **secret scanning** and **push protection**.
-3. Protect `main`: require a pull request, a passing CI check, and linear history.
+3. Protect `main` and the release tags. `make rulesets` shows the rulesets in `.github/rulesets/`, and
+   `make rulesets APPLY=1` creates or updates them. It needs `gh` authenticated as an administrator.
+   Do it after the first pull request has run every workflow. With a second maintainer, add
+   `APPROVALS=1`. On a private repository, rulesets need a paid GitHub plan.
 4. Register the project at <https://www.bestpractices.dev/en/projects/new> and put the numeric ID in
    the README badge URL, replacing the `0` placeholder.
-5. Consider pinning third-party Actions to commit SHAs — Dependabot's `github-actions` ecosystem is
-   already configured to keep them current:
-
-   ```bash
-   gh api repos/actions/checkout/commits/v4 --jq .sha
-   ```

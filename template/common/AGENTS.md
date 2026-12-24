@@ -15,6 +15,8 @@ run is what CI runs. `make help` lists them all.
 | Unit tests | `make test` |
 | Everything CI checks, before every push | `make verify` |
 | Record a design decision | `make adr TITLE="Short decision title"` |
+| Relock Python requirements after changing them | `make locks` |
+| Audit the GitHub workflows | `make lint-workflows` |
 | Sections still to be written | `make todo` |
 
 ## Definition of done
@@ -56,5 +58,5 @@ The next session, human or agent, starts from what is committed, not from a chat
 - Never commit secrets, tokens or credentials (`SECRETS_POLICY.md`). `make lint` scans for them.
 - Pin every GitHub Action to a full commit SHA with the version in a comment.
 - Ask before anything outward-facing or hard to undo: pushing to `main`, tagging a release,
-  publishing a package, changing repository settings, deleting branches or data.
+  publishing a package, changing repository settings (`make rulesets APPLY=1`), deleting branches or data.
 - A pull request is merged by a human, after review.

@@ -1,0 +1,53 @@
+name: Mutation testing
+
+# Changes the code one small edit at a time and expects a test to fail. Coverage
+# says a line ran; this says a test would notice if it were wrong. Weekly and on
+# demand, not on pull requests: `make mutation` runs it locally.
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: Mutation score
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: make install-locked mutation-setup
+
+      - name: Mutate, test, score
+        run: |
+          set -o pipefail
+          make --no-print-directory mutation | tee run.log
+        shell: bash
+
+      - name: Publish the score
+        if: ${{ !cancelled() }}
+        run: grep -E '^(\||\*\*)' run.log >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the list of survivors
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-results
+          path: mutants/results.txt
+          if-no-files-found: ignore
+          retention-days: 30

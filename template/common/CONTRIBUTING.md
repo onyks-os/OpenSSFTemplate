@@ -332,6 +332,21 @@ to a script.
 For actions that execute code from pull requests, run them inside a container with no access to
 secrets.
 
+### 7. Keep code away from the credentials it does not need
+
+A job that holds `contents: write` or `id-token: write` must not install dependencies or run project
+code. Build in one job with a read-only token, hand the files over as an artifact, and sign or publish
+them in another. `release.yml` is the model. A workflow that publishes must not restore a cache
+either: any other workflow on `main` could have written it.
+
+### 8. Install tools from a lock with hashes
+
+`pip install tool` runs whatever the index serves that day. Add the tool to a `.in` file under
+`.github/requirements/`, run `make locks`, and install with `pip install --require-hashes -r`.
+
+`make lint-workflows` checks these rules with [zizmor](https://docs.zizmor.sh/), and CI runs it on
+every pull request.
+
 ### Reference
 
 - [GitHub Security Hardening for Actions](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions)

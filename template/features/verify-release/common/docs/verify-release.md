@@ -8,14 +8,16 @@ also checks every release as a whole, continuously, with `scripts/verify-release
    `release.yml`, or a `package-*.yml` workflow for a distribution package built in its own
    container. A valid signature from any other workflow, fork, or ref is rejected;
 3. `SHA256SUMS` matches every file it lists;
-4. every hook in `scripts/verify-release.d/` passes. Each publishing module installs one that checks
+4. every asset has a SLSA provenance attestation from the workflow that signed it, at that tag. A
+   release from before the workflow attested provenance, or a private repository, skips this;
+5. every hook in `scripts/verify-release.d/` passes. Each publishing module installs one that checks
    its registry serves exactly the bytes attached to the signed release.
 
 The [Verify release](../.github/workflows/verify-release.yml) workflow runs it after every release
 workflow succeeds, every week on the latest release, and on demand for any tag. Locally:
 
 ```bash
-pip install sigstore
+pip install --require-hashes -r .github/requirements/sigstore.txt
 make verify-release TAG=v{{VERSION}}
 ```
 
