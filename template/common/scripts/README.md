@@ -10,4 +10,6 @@ Operational shell scripts. Everything here is linted by `make lint-shell` (Shell
 | Script | Purpose |
 | :----- | :------ |
 | `verify.sh` | Full local gate; invoked by `make verify` in CI and by hand. |
+| `update-locks.sh` | Regenerate the Python lock files; invoked by `make locks`. |
+| `apply-rulesets.sh` | Create or update the GitHub rulesets; invoked by `make rulesets`. |
 <!-- TODO(template): add install.sh / uninstall.sh here if this project touches the host system. -->

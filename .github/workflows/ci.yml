@@ -64,7 +64,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         if: matrix.profile == 'rust'
         with:
           toolchain: stable
@@ -91,12 +91,12 @@ jobs:
         if: matrix.profile == 'python'
         working-directory: ${{ runner.temp }}/generated
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          make install-locked
           ruff check .
           ruff format --check .
           mypy tc/
           pytest tests/ -q
+          make audit build
 
       - name: rust — format, lint, test
         if: matrix.profile == 'rust'
@@ -105,6 +105,35 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --all-targets --all-features -- -D warnings
           cargo test --all-features
+
+  # The rules a generated repository enforces on its own workflows, enforced here
+  # on this repository's and on everything the full preset writes.
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install zizmor
+        run: |
+          pip install --require-hashes --only-binary=:all: -r template/common/.github/requirements/zizmor.txt
+
+      - name: Audit this repository's and every profile's workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zizmor --min-severity low --config template/common/.github/zizmor.yml .github/
+          for profile in python node rust generic; do
+            ./scripts/bootstrap.sh --target "$RUNNER_TEMP/$profile" --profile "$profile" \
+              --non-interactive --set PROJECT_NAME="Workflow Check" --set PROJECT_SHORT=WC > /dev/null
+            zizmor --min-severity low "$RUNNER_TEMP/$profile/.github/"
+          done
 
   audit-self:
     name: Audit the template itself

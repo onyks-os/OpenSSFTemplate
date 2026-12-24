@@ -10,7 +10,7 @@ TEMPLATE_DIR := template
 PROFILES     := $(notdir $(patsubst %/,%,$(filter-out $(TEMPLATE_DIR)/common/ $(TEMPLATE_DIR)/licenses/ $(TEMPLATE_DIR)/features/,$(wildcard $(TEMPLATE_DIR)/*/))))
 
 .PHONY: help new dry-run add features audit test check check-shell check-placeholders check-profiles check-features \
-        check-pins verify-pins pin-actions list-vars profiles clean \
+        check-pins verify-pins pin-actions update-locks list-vars profiles clean \
         docs docs-build docs-serve docs-sync
 
 ##@ General
@@ -142,6 +142,9 @@ verify-pins: ## Assert every pinned SHA in every workflow is a real commit
 
 pin-actions: ## Refresh those pins (stays within the current major version)
 	@./scripts/pin-actions.sh $(if $(ALLOW_MAJOR),--allow-major,)
+
+update-locks: ## Regenerate the hash-locked requirements the template ships [UPGRADE=1]
+	@./scripts/update-locks.sh $(if $(UPGRADE),--upgrade,)
 
 ##@ Documentation
 

@@ -32,6 +32,13 @@ jobs:
       actions: read     # scripts/release-wait.sh stops early if the Release run failed
       id-token: write   # Trusted Publishing and provenance
     steps:
+      # Records every outbound connection of this job, which can sign or publish.
+      # `audit` only reports; docs/verification.md says how to move to `block`.
+      - name: Harden the runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -42,13 +49,13 @@ jobs:
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "22"
+          # Ships npm 11, which has Trusted Publishing: nothing to install globally.
+          node-version: "24"
+          package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
 
-      - name: Install the Sigstore client and an npm with Trusted Publishing
-        run: |
-          pip install "sigstore==4.5.0"
-          npm install -g npm@11
+      - name: Install the Sigstore client
+        run: pip install --require-hashes -r .github/requirements/sigstore.txt
 
       - name: Wait for the release, then download and verify the tarball
         env:

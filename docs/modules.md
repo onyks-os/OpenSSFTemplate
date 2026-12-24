@@ -18,6 +18,8 @@ nothing to delete and no dangling reference.
 | `sbom` | all | standard, full | A CycloneDX SBOM **per release artifact**, read from the artifact, schema-validated, checksummed and signed with it |
 | `verify-release` | all | standard, full | Verifies each published release as a user would — signatures bound to this repository's workflows at that tag, `SHA256SUMS`, registries — after each release and weekly |
 | `reproducible` | all | full | Builds twice and compares on every pull request; on each tag, an independent rebuild must match the published `SHA256SUMS` |
+| `mutation` | python | full | A weekly `mutmut` run: changes the code and expects a test to fail, with a score floor |
+| `clusterfuzzlite` | python | full | Coverage-guided fuzzing with Atheris, on pull requests and weekly |
 | `publish-pypi` | python | full | TestPyPI → installed smoke test → PyPI, uploading the signed files from the release, via Trusted Publishing |
 | `publish-npm` | node | full | `npm publish` of the signed tarball from the release, with provenance, via Trusted Publishing |
 | `publish-crates` | rust | full | `cargo publish`, only once cargo is shown to package exactly the signed `.crate` |

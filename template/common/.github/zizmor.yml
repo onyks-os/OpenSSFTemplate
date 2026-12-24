@@ -1,0 +1,6 @@
+# zizmor configuration, read by .github/workflows/zizmor.yml and `make lint-workflows`.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin   # every action, GitHub's own included

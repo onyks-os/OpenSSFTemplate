@@ -15,7 +15,7 @@ SBOM_ARGS   ?=
 # The schema validator runs from its own virtualenv, so it needs nothing from the
 # project's environment and works the same in every language profile.
 SBOM_VENV   ?= .cache/sbom-venv
-SBOM_VALIDATOR_REQ ?= cyclonedx-python-lib[json-validation]==11.12.0
+SBOM_VALIDATOR_REQ ?= .github/requirements/sbom.txt
 
 # Everything in dist/ except what describes, checksums or signs something else.
 _sbom_artifacts = $(shell find $(DIST_DIR) -maxdepth 1 -type f ! -name '*.cdx.json' \
@@ -36,7 +36,7 @@ sbom-validate: ## Validate SBOMs against the CycloneDX schema (default: dist/*.c
 	@if [ ! -x $(SBOM_VENV)/bin/python ]; then \
 		echo "==> [$(PROJECT_SHORT)] Installing the CycloneDX validator into $(SBOM_VENV)..."; \
 		$(SBOM_PYTHON) -m venv $(SBOM_VENV) \
-		&& $(SBOM_VENV)/bin/python -m pip install --quiet --disable-pip-version-check "$(SBOM_VALIDATOR_REQ)"; \
+		&& $(SBOM_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes -r $(SBOM_VALIDATOR_REQ); \
 	fi
 	@$(SBOM_VENV)/bin/python scripts/validate-sbom.py $(or $(FILES),$(wildcard $(DIST_DIR)/*.cdx.json))
 

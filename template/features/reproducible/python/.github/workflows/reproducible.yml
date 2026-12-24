@@ -36,9 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install build dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: make install-locked
 
       - name: Build twice and compare
         run: make check-reproducible OUT=repro
@@ -68,9 +66,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install build dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: make install-locked
 
       - name: Build the tag
         run: make release-artifacts

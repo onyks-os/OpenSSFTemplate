@@ -93,7 +93,9 @@ For each component, enumerate threats under **S**poofing, **T**ampering, **R**ep
 - All GitHub Actions are pinned to full commit SHAs.
 - `GITHUB_TOKEN` permissions are declared read-only at workflow level and elevated per job only when
   required.
-- Branch protection requires review and passing status checks before merge.
+- The release build runs without write access; a separate job signs and runs no project code.
+- zizmor audits every workflow in CI.
+- `make rulesets APPLY=1` protects `main` and `v*` tags as described in `.github/rulesets/`.
 
 ---
 

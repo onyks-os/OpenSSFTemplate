@@ -5,7 +5,7 @@
 # everything here is language-agnostic orchestration.
 # ---------------------------------------------------------------------------
 
-.PHONY: lint lint-code lint-shell lint-docs lint-secrets format test integration-test fuzz audit
+.PHONY: lint lint-code lint-shell lint-docs lint-secrets lint-workflows locks rulesets format test integration-test fuzz audit
 
 ##@ Quality
 
@@ -44,6 +44,13 @@ lint-secrets: ## Fail if a tracked file looks like it contains a secret
 		echo "==> [$(PROJECT_SHORT)] No secret patterns detected in tracked files."; \
 	fi
 
+lint-workflows: ## Audit the GitHub workflows with zizmor, as CI does
+	@if command -v zizmor >/dev/null 2>&1; then \
+		zizmor --min-severity low .github/; \
+	else \
+		echo "==> zizmor not found, skipping. Install it: uv tool install zizmor"; \
+	fi
+
 format: lang-format ## Auto-format the codebase and fix what can be fixed
 
 ##@ Testing
@@ -55,3 +62,11 @@ integration-test: lang-test-integration ## Run integration tests (may require pr
 fuzz: lang-fuzz ## Run property-based fuzz tests
 
 audit: lang-audit ## Scan dependencies for known vulnerabilities
+
+##@ Supply chain
+
+locks: ## Regenerate the hash-locked Python requirements — make locks [UPGRADE=1]
+	@./scripts/update-locks.sh $(if $(UPGRADE),--upgrade,)
+
+rulesets: ## Show the GitHub rulesets to create — make rulesets [APPLY=1] [APPROVALS=n]
+	@APPROVALS="$(or $(APPROVALS),0)" ./scripts/apply-rulesets.sh $(if $(APPLY),--apply,)

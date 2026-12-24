@@ -110,6 +110,12 @@ at the worst possible moment.
 It needs an authenticated `gh`. Read the diff before committing: an action that changed major version
 may need its inputs adjusted.
 
+### Refreshing the lock files
+
+`make update-locks` regenerates every hash-locked requirements file under `template/`, and
+`make update-locks UPGRADE=1` moves them to newer versions. Run it after editing a `.in` file or the
+Python profile's `pyproject.toml`. The test suite fails on an input that has no hashed lock.
+
 ## Commit and pull request
 
 Commits are signed off — this repository uses the

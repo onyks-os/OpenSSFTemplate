@@ -11,7 +11,9 @@
 #      one of this repository's release workflows *at this tag* — a valid
 #      signature made by any other workflow, fork, or ref is rejected;
 #   3. SHA256SUMS matches every file it lists;
-#   4. every hook in scripts/verify-release.d/ passes — the publishing modules
+#   4. every asset whose workflow attested provenance at this tag has a SLSA
+#      attestation from that workflow, at this tag, on a GitHub-hosted runner;
+#   5. every hook in scripts/verify-release.d/ passes — the publishing modules
 #      put one there to check that their registry serves the signed bytes.
 #
 # The workflows allowed to sign are release.yml, and package-*.yml for the
@@ -66,12 +68,13 @@ for b in *.sigstore.json *.sigstore; do
 done
 echo "    ${#assets[@]} assets, each with a bundle"
 
+declare -A signer=()
 echo "==> 2. Signatures, bound to this repository's workflows at $tag"
 for f in "${assets[@]}"; do
-    signed_by=""
+    signed_by="" out=""
     for identity in "${identities[@]}"; do
-        if sigstore verify identity --cert-identity "$identity" --cert-oidc-issuer "$issuer" \
-            --bundle "$(bundle_of "$f")" "$f" >/dev/null 2>&1; then
+        if out="$(sigstore verify identity --cert-identity "$identity" --cert-oidc-issuer "$issuer" \
+            --bundle "$(bundle_of "$f")" "$f" 2>&1)"; then
             signed_by="${identity#*/.github/workflows/}"
             break
         fi
@@ -79,8 +82,10 @@ for f in "${assets[@]}"; do
     [ -n "$signed_by" ] || {
         echo "FAIL: $f is not signed by any of:" >&2
         printf '        %s\n' "${identities[@]}" >&2
+        echo "$out" >&2   # why: a network or trust-root error is not a bad signature
         exit 1
     }
+    signer["$f"]="${signed_by%@*}"
     echo "    OK  $f  (${signed_by%@*})"
 done
 
@@ -92,7 +97,31 @@ else
     exit 1
 fi
 
-echo "==> 4. Registries and other checks"
+echo "==> 4. Build provenance"
+# What the workflow promised is read from the tag itself: a release older than
+# the attestation step has none, and a private repository stores none.
+private="$(gh api "repos/$repo" --jq .private)"
+declare -A attests=()
+for f in "${assets[@]}"; do
+    wf="${signer["$f"]}"
+    if [ -z "${attests["$wf"]:-}" ]; then
+        source="$(gh api "repos/$repo/contents/.github/workflows/$wf?ref=$tag" -H 'Accept: application/vnd.github.raw')"
+        case "$private:$source" in
+            false:*actions/attest-build-provenance@*) attests["$wf"]=yes ;;
+            *) attests["$wf"]=no; echo "    $wf attests nothing for $tag: skipped" ;;
+        esac
+    fi
+    [ "${attests["$wf"]}" = yes ] || continue
+    if ! out="$(gh attestation verify "$f" --repo "$repo" --signer-workflow "$repo/.github/workflows/$wf" \
+                --source-ref "refs/tags/$tag" --deny-self-hosted-runners 2>&1)"; then
+        echo "FAIL: $f has no build provenance from $wf at $tag" >&2
+        echo "$out" >&2
+        exit 1
+    fi
+    echo "    OK  $f"
+done
+
+echo "==> 5. Registries and other checks"
 ran=0
 for hook in "$root"/scripts/verify-release.d/*.sh; do
     [ -f "$hook" ] || continue

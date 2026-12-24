@@ -39,7 +39,31 @@ built and signed by `release.yml`. An artifact built in a workflow of its own â€
 built in that distribution's container â€” is signed by that workflow, and the document that describes
 it names the identity to expect.
 
-## 4. Reproducing the Build
+## 4. Verify the Build Provenance
+
+Artifacts built by `release.yml` in a public repository also carry a SLSA provenance attestation: a
+signed statement of the commit and workflow they were built from. Check it with the GitHub CLI:
+
+```bash
+gh attestation verify <artifact> \
+  --repo {{GITHUB_OWNER}}/{{PROJECT_SLUG}} \
+  --signer-workflow {{GITHUB_OWNER}}/{{PROJECT_SLUG}}/.github/workflows/release.yml \
+  --source-ref refs/tags/v{{VERSION}}
+```
+
+## 5. How the Release Job Is Isolated
+
+`release.yml` builds and tests with a read-only token. A second job signs and publishes: it does not
+check out the repository and runs neither project code nor its dependencies, so a compromised
+dependency cannot reach the signing identity.
+
+Jobs that can sign or publish also run
+[harden-runner](https://github.com/step-security/harden-runner), which records their outbound
+connections and reports them to StepSecurity. It ships in `audit` mode, which blocks nothing. After
+the first release, open the report linked from the run's summary, copy the endpoints it lists into
+`allowed-endpoints`, and set `egress-policy: block`.
+
+## 6. Reproducing the Build
 
 ```bash
 git clone --branch v{{VERSION}} https://github.com/{{GITHUB_OWNER}}/{{PROJECT_SLUG}}.git

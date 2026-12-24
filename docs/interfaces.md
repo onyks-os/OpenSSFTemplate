@@ -118,6 +118,19 @@ Requires an authenticated `gh`. It reads the trailing version comment on each `u
 what "newer" means, so that comment is part of the data, not documentation. A pin whose comment is a
 branch name is re-resolved to that branch's current head.
 
+## `scripts/update-locks.sh`
+
+Regenerates the hash-locked Python requirements the template ships: the profile's `requirements/`, the
+documentation toolchain, and the tools under `.github/requirements/`. Also `make update-locks`.
+
+```
+scripts/update-locks.sh [--upgrade]
+```
+
+It scaffolds a repository, runs that repository's own `scripts/update-locks.sh` (`make locks`), and
+copies the results back. `--upgrade` moves every package to its newest version that is at least a week
+old. Needs `uv` and the network.
+
 ## The `lang-*` contract
 
 A generated repository's `Makefile` knows nothing about its language. It calls these nine targets,

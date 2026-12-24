@@ -32,15 +32,10 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-          cache: "pip"
-          # Keyed on the pinned toolchain: without a dependency file the pip cache
-          # fails the job, or silently keys on an unrelated pyproject.toml.
-          cache-dependency-path: docs/requirements.txt
+          # No cache: another workflow could have written what this one publishes.
 
       - name: Install documentation toolchain
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r docs/requirements.txt
+        run: pip install --require-hashes -r docs/requirements.txt
 
       # mkdocs.yml points site_dir at a sibling checkout of the site repository,
       # which does not exist on a runner; --site-dir overrides it. --strict keeps
@@ -50,9 +45,11 @@ jobs:
           make docs-sync
           mkdocs build --strict --site-dir "${RUNNER_TEMP}/site"
 
+      # The last step pushes with this credential, and nothing uploads the checkout.
       - name: Check out the documentation site
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: true  # zizmor: ignore[artipacked]
           repository: onyks-os/onyks-os.github.io
           path: site-repo
           token: ${{ secrets.DOCS_SITE_TOKEN }}

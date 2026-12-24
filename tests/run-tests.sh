@@ -72,8 +72,22 @@ scaffold() {
         --set PROJECT_DESC="A project used by the template test suite" \
         --set CONTACT_EMAIL="test@example.invalid" \
         --set SECURITY_EMAIL="test@example.invalid" \
-        "$@" > "${WORK}/last-bootstrap.log" 2>&1
+        "$@" > "${SCAFFOLD_LOG:-${WORK}/last-bootstrap.log}" 2>&1
 }
+
+# scaffold_bg <dest> <profile> [args...] — the same, in the background, for the
+# scaffolds that do not depend on each other: they are most of the suite's time.
+# `wait` before looking at any of them; then `scaffolded <dest>` tells the result
+# and <dest>.log says why.
+JOBS="$(nproc 2>/dev/null || echo 4)"
+(( JOBS > 8 )) && JOBS=8
+readonly JOBS
+scaffold_bg() {
+    local dest="$1"
+    while (( $(jobs -rp | wc -l) >= JOBS )); do wait -n; done
+    { SCAFFOLD_LOG="${dest}.log" scaffold "$@"; echo $? > "${dest}.rc"; } &
+}
+scaffolded() { [[ "$(cat "$1.rc" 2>/dev/null)" == 0 ]]; }
 
 # scaffold_bare <dest> — scaffold the way a CI runner or a fresh container does:
 # no global or system git config, and a working directory that is not a git
@@ -96,10 +110,11 @@ printf '%s%s%s\n' "${C_DIM}" "workdir: ${WORK}" "${C_OFF}"
 # ---------------------------------------------------------------------------
 describe "Scaffolding — every profile produces a complete repository"
 # ---------------------------------------------------------------------------
+for profile in "${PROFILES[@]}"; do scaffold_bg "${WORK}/${profile}" "$profile"; done
+wait
 for profile in "${PROFILES[@]}"; do
     dest="${WORK}/${profile}"
-    check "${profile}: bootstrap exits 0" "see ${WORK}/last-bootstrap.log" \
-        scaffold "$dest" "$profile"
+    check "${profile}: bootstrap exits 0" "$(tail -3 "${dest}.log")" scaffolded "$dest"
 
     # An unrendered placeholder is the one failure mode that makes a generated
     # repository actively broken rather than merely incomplete.
@@ -252,6 +267,36 @@ prt="$(grep -lE '^[[:space:]]*pull_request_target:' "${SHIPPED_WORKFLOWS[@]}" 2>
 check "no shipped workflow uses pull_request_target" "$prt" \
     test -z "$prt"
 
+# The job that builds runs third-party code; the job that signs must not.
+release_gaps=""
+for profile in "${PROFILES[@]}"; do
+    wf="${REPO_ROOT}/template/${profile}/.github/workflows/release.yml"
+    build_job="$(sed -n '/^  build:/,/^  release:/p' "$wf")"
+    release_job="$(sed -n '/^  release:/,$p' "$wf")"
+    [[ -n "$build_job" && -n "$release_job" ]] || release_gaps+=" ${profile}:jobs"
+    grep -q ': write' <<< "$build_job" && release_gaps+=" ${profile}:build-can-write"
+    grep -qE '^ +cache:|rust-cache' <<< "$build_job" && release_gaps+=" ${profile}:cache"
+    grep -q 'merge-base --is-ancestor' <<< "$build_job" || release_gaps+=" ${profile}:tag-not-on-main"
+    grep -qE 'actions/checkout|run:' <<< "$release_job" && release_gaps+=" ${profile}:release-runs-code"
+    grep -q 'actions/attest-build-provenance' <<< "$release_job" || release_gaps+=" ${profile}:provenance"
+done
+check "release.yml builds without write access and signs without running code" "gaps:${release_gaps}" \
+    test -z "$release_gaps"
+
+compiled="$(git -C "$REPO_ROOT" ls-files '*.pyc')"
+check "no compiled Python file is tracked" "$compiled" test -z "$compiled"
+
+# An unhashed install accepts whatever the index serves at that moment.
+unhashed="$(grep -nE '(pip|npm) install' "${SHIPPED_WORKFLOWS[@]}" | sed "s|${REPO_ROOT}/template/||" \
+    | grep -vE -- '--require-hashes|--no-deps|^[^:]+:[0-9]+:[[:space:]]*#')"
+check "every pip install in a shipped workflow is hash-locked" "$unhashed" test -z "$unhashed"
+
+unhashed_locks=""
+while IFS= read -r input; do
+    grep -q -- '--hash=sha256:' "${input%.in}.txt" 2>/dev/null || unhashed_locks+=" ${input#"${REPO_ROOT}"/}"
+done < <(find "${REPO_ROOT}/template" "${REPO_ROOT}/docs" -name '*.in')
+check "every lock input has a lock with hashes" "run make update-locks:${unhashed_locks}" test -z "$unhashed_locks"
+
 # A build container is as much a dependency as an action, and a tag moves.
 unpinned_images="$(grep -hE '^[[:space:]]*(container|image):[[:space:]]*[^[:space:]]+' "${SHIPPED_WORKFLOWS[@]}" \
     | grep -vE '@sha256:[0-9a-f]{64}' | sed 's/^[[:space:]]*//' | sort -u)"
@@ -371,6 +416,31 @@ for line in bad:
     print(line)
 sys.exit(1 if bad else 0)
 PYEOF
+    # A required check that no job reports blocks every pull request for good.
+    python3 - "${WORK}/python" "${WORK}/node" "${WORK}/rust" "${WORK}/generic" \
+        > "${WORK}/rulesets.log" 2>&1 <<'PYEOF'
+import json, pathlib, sys, yaml
+
+for root in map(pathlib.Path, sys.argv[1:]):
+    reported = set()
+    for path in (root / ".github/workflows").glob("*.yml"):
+        workflow = yaml.safe_load(path.read_text())
+        if "pull_request" not in workflow[True]:  # YAML 1.1 reads the key `on` as true
+            continue
+        for key, job in workflow["jobs"].items():
+            names = {job.get("name", key)}
+            for axis, values in job.get("strategy", {}).get("matrix", {}).items():
+                names = {n.replace("${{ matrix.%s }}" % axis, str(v)) for n in names for v in values}
+            reported |= names
+    ruleset = json.loads((root / ".github/rulesets/main.json").read_text())
+    for rule in ruleset["rules"]:
+        for check in rule.get("parameters", {}).get("required_status_checks", []):
+            if check["context"] not in reported:
+                print(f"{root.name}: no pull request job is named {check['context']!r}")
+PYEOF
+    check "every check the main ruleset requires is reported by a job" \
+        "$(head -5 "${WORK}/rulesets.log")" test ! -s "${WORK}/rulesets.log"
+
     check "every YAML, JSON and TOML file parses — sources and rendered output" \
         "$(head -10 "${WORK}/yaml.log")" \
         test ! -s "${WORK}/yaml.log"
@@ -385,9 +455,13 @@ recorded() { sed -n 's/^FEATURES="\(.*\)"$/\1/p' "$1/.template/answers.env"; }
 has_word() { [[ " $2 " == *" $1 "* ]]; }
 
 for profile in "${PROFILES[@]}"; do
+    scaffold_bg "${WORK}/min-${profile}" "$profile" --preset minimal
+    scaffold_bg "${WORK}/std-${profile}" "$profile" --preset standard
+done
+wait
+for profile in "${PROFILES[@]}"; do
     dest="${WORK}/min-${profile}"
-    check "${profile}: the minimal preset scaffolds" "see ${WORK}/last-bootstrap.log" \
-        scaffold "$dest" "$profile" --preset minimal
+    check "${profile}: the minimal preset scaffolds" "$(tail -3 "${dest}.log")" scaffolded "$dest"
     check "${profile}: minimal records an empty module list" "FEATURES=\"$(recorded "$dest")\"" \
         test -z "$(recorded "$dest")"
     check_not "${profile}: minimal writes no module files" "$(ls "$dest/make/features" 2>/dev/null)" \
@@ -399,7 +473,7 @@ for profile in "${PROFILES[@]}"; do
         grep -qE '(^|[^0-9])0 missing' <<< "$audit_out"
 
     dest="${WORK}/std-${profile}"
-    scaffold "$dest" "$profile" --preset standard
+    check "${profile}: the standard preset scaffolds" "$(tail -3 "${dest}.log")" scaffolded "$dest"
     git -C "$dest" init -q 2>/dev/null
     audit_out="$("$AUDIT" "$dest" --level silver --quiet 2>&1)"
     check "${profile}: standard satisfies every automated silver criterion" \
@@ -416,20 +490,31 @@ check "a required module is added automatically" "$(recorded "${WORK}/rust")" \
 
 # Every visible module, alone, on every profile it supports: it must render
 # completely and pull in exactly what it declares.
+declare -a MODULE_RUNS=()
 while IFS= read -r module; do
     [[ -n "$module" ]] || continue
     grep -q '^HIDDEN="1"' "${REPO_ROOT}/template/features/${module}/feature.env" && continue
     supported="$(sed -n 's/^PROFILES="\(.*\)"$/\1/p' "${REPO_ROOT}/template/features/${module}/feature.env")"
     for profile in ${supported:-${PROFILES[*]}}; do
-        dest="${WORK}/mod-${module}-${profile}"
-        if ! scaffold "$dest" "$profile" --features "$module"; then
-            fail "module ${module} scaffolds alone on ${profile}" "see ${WORK}/last-bootstrap.log"
-            continue
-        fi
-        leftovers="$(grep -rIl '{{[A-Z_]\+}}' "$dest" 2>/dev/null | head -3)"
-        check "module ${module} (${profile}): no unrendered placeholder" "$leftovers" test -z "$leftovers"
+        MODULE_RUNS+=("${module} ${profile}")
+        scaffold_bg "${WORK}/mod-${module}-${profile}" "$profile" --features "$module"
     done
 done < <(ls "${REPO_ROOT}/template/features")
+wait
+for run in "${MODULE_RUNS[@]}"; do
+    read -r module profile <<< "$run"
+    dest="${WORK}/mod-${module}-${profile}"
+    if ! scaffolded "$dest"; then
+        fail "module ${module} scaffolds alone on ${profile}" "$(tail -3 "${dest}.log")"
+        continue
+    fi
+    leftovers="$(grep -rIl '{{[A-Z_]\+}}' "$dest" 2>/dev/null | head -3)"
+    check "module ${module} (${profile}): no unrendered placeholder" "$leftovers" test -z "$leftovers"
+    # A workflow that installs from a lock needs the module that ships the lock.
+    missing="$(grep -rhoE -- '-r [A-Za-z0-9_./-]+\.txt' "$dest/.github/workflows" "$dest"/make \
+        | sed 's/^-r //' | sort -u | while read -r lock; do [[ -f "$dest/$lock" ]] || echo "$lock"; done)"
+    check "module ${module} (${profile}): every lock it installs from exists" "missing: ${missing}" test -z "$missing"
+done
 
 check_not "an unknown module is refused" "bootstrap accepted --features nosuchmodule" \
     scaffold "${WORK}/bad-module" generic --features nosuchmodule
