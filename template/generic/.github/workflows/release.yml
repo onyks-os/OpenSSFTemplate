@@ -11,16 +11,17 @@ on:
     tags:
       - 'v*'
 
+# Declared per job. `build` runs the project's code and its dependencies with a
+# read-only token; `release` alone can sign and write, and runs none of that code.
 permissions:
   contents: read
 
 jobs:
-  release:
-    name: Build, sign, and publish
+  build:
+    name: Build and test the release
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # create the GitHub Release and upload assets
-      id-token: write   # Sigstore keyless signing via OIDC
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -30,6 +31,16 @@ jobs:
           # Full history: the previous tag is needed for the compare link, and
           # the commit time for SOURCE_DATE_EPOCH.
           fetch-depth: 0
+
+      # A tag can point at any commit. One that never went through main, and so
+      # through review and CI, must not become a release.
+      - name: Verify the tagged commit is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points to $GITHUB_SHA, which is not on main"
+            exit 1
+          fi
 
       # TODO(template): add the toolchain setup step this project needs before `make build`.
 
@@ -50,17 +61,6 @@ jobs:
 
       - name: Build every release artifact
         run: make release-artifacts
-
-      # Keyless signing: the certificate binds each artifact to this workflow and
-      # tag, so there is no long-lived private key to compromise.
-      # Verification instructions live in docs/verification.md.
-      - name: Sign artifacts with Sigstore
-        uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
-        with:
-          # Every line is expanded as a glob and must match at least one file:
-          # a "!pattern" is not an exclusion but a literal path, and fails the
-          # step. No .sigstore bundle exists yet at this point anyway.
-          inputs: dist/*
 
       # The body is the curated CHANGELOG section. GitHub's generated notes list
       # merged pull requests, which says little on a project where work lands as
@@ -87,6 +87,55 @@ jobs:
             echo "**Verifying these artifacts**: see [docs/verification.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/verification.md)"
           } >> RELEASE_NOTES.md
           cat RELEASE_NOTES.md
+
+      - name: Hand the files to the release job
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-files
+          path: |
+            dist/
+            RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 1
+
+  # No checkout, no project code, no dependencies: this job holds the signing
+  # identity, so it only signs and uploads the bytes the build job tested.
+  release:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the GitHub Release and upload assets
+      id-token: write      # Sigstore keyless signing via OIDC
+      attestations: write  # store the build provenance
+
+    steps:
+      - name: Download the files to release
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-files
+          path: .
+
+      # The signature says who published a file; the provenance says from which
+      # commit and workflow it was built. Before signing, so that dist/ holds no
+      # bundles yet. GitHub stores attestations for private repositories only on
+      # Enterprise Cloud, hence the condition.
+      - name: Attest build provenance (SLSA)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      # Keyless signing: the certificate binds each artifact to this workflow and
+      # tag, so there is no long-lived private key to compromise.
+      # Verification instructions live in docs/verification.md.
+      - name: Sign artifacts with Sigstore
+        uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
+        with:
+          # Every line is expanded as a glob and must match at least one file:
+          # a "!pattern" is not an exclusion but a literal path, and fails the
+          # step. No .sigstore bundle exists yet at this point anyway.
+          inputs: dist/*
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3

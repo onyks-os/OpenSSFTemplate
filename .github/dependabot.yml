@@ -8,6 +8,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # A new version waits a week, so that a compromised release is usually yanked
+    # before a pull request proposes it. Security updates do not wait.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci"
     labels:
@@ -18,6 +22,8 @@ updates:
     directory: "/docs"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "docs"
     labels:

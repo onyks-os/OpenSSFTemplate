@@ -12,6 +12,21 @@ overwritten.
 
 ## [Unreleased]
 
+### Security
+
+- **The release build can no longer sign or publish.** `release.yml` built, tested and signed in one
+  job, so every dependency ran next to `contents: write` and the Sigstore identity. `build` now has a
+  read-only token, and a separate `release` job signs its output without checking out the repository.
+- **No dependency cache in the release build** (python, node): any workflow on main could have
+  written what it restored.
+- **A tag that is not on `main` does not release.**
+- **SLSA build provenance** for everything `release.yml` publishes, in public repositories.
+- **Dependabot waits seven days** before proposing a new version. Security updates do not wait.
+
+### Fixed
+
+- A compiled `sbom.cpython-315.pyc` was tracked, and copied into generated repositories.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

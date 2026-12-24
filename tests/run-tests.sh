@@ -252,6 +252,25 @@ prt="$(grep -lE '^[[:space:]]*pull_request_target:' "${SHIPPED_WORKFLOWS[@]}" 2>
 check "no shipped workflow uses pull_request_target" "$prt" \
     test -z "$prt"
 
+# The job that builds runs third-party code; the job that signs must not.
+release_gaps=""
+for profile in "${PROFILES[@]}"; do
+    wf="${REPO_ROOT}/template/${profile}/.github/workflows/release.yml"
+    build_job="$(sed -n '/^  build:/,/^  release:/p' "$wf")"
+    release_job="$(sed -n '/^  release:/,$p' "$wf")"
+    [[ -n "$build_job" && -n "$release_job" ]] || release_gaps+=" ${profile}:jobs"
+    grep -q ': write' <<< "$build_job" && release_gaps+=" ${profile}:build-can-write"
+    grep -qE '^ +cache:|rust-cache' <<< "$build_job" && release_gaps+=" ${profile}:cache"
+    grep -q 'merge-base --is-ancestor' <<< "$build_job" || release_gaps+=" ${profile}:tag-not-on-main"
+    grep -qE 'actions/checkout|run:' <<< "$release_job" && release_gaps+=" ${profile}:release-runs-code"
+    grep -q 'actions/attest-build-provenance' <<< "$release_job" || release_gaps+=" ${profile}:provenance"
+done
+check "release.yml builds without write access and signs without running code" "gaps:${release_gaps}" \
+    test -z "$release_gaps"
+
+compiled="$(git -C "$REPO_ROOT" ls-files '*.pyc')"
+check "no compiled Python file is tracked" "$compiled" test -z "$compiled"
+
 # A build container is as much a dependency as an action, and a tag moves.
 unpinned_images="$(grep -hE '^[[:space:]]*(container|image):[[:space:]]*[^[:space:]]+' "${SHIPPED_WORKFLOWS[@]}" \
     | grep -vE '@sha256:[0-9a-f]{64}' | sed 's/^[[:space:]]*//' | sort -u)"
