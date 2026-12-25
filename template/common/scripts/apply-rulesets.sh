@@ -13,7 +13,8 @@
 # there is a second one.
 #
 # Needs jq and gh, authenticated as an administrator. On a private repository,
-# rulesets need a paid GitHub plan.
+# rulesets need a paid GitHub plan, and the CodeQL check is left out because
+# codeql.yml does not run there: apply again if the repository becomes public.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,10 +29,14 @@ repo="${GITHUB_REPOSITORY:-{{GITHUB_OWNER}}/{{PROJECT_SLUG}}}"
 approvals="${APPROVALS:-0}"
 [[ "$approvals" =~ ^[0-9]$ ]] || { echo "APPROVALS must be a digit, not '$approvals'" >&2; exit 2; }
 
+private="$(gh api "repos/$repo" --jq .private)"
 existing="$(gh api "repos/$repo/rulesets?includes_parents=false")"
 for file in .github/rulesets/*.json; do
-    body="$(jq --argjson n "$approvals" '(.rules[] | select(.type == "pull_request")
-        | .parameters.required_approving_review_count) = $n' "$file")"
+    body="$(jq --argjson n "$approvals" --argjson private "$private" '(.rules[] | select(.type == "pull_request")
+        | .parameters.required_approving_review_count) = $n
+        | if $private then (.rules[] | select(.type == "required_status_checks")
+            | .parameters.required_status_checks) |= map(select(.context | startswith("Analyze (") | not))
+          else . end' "$file")"
     name="$(jq -r .name <<< "$body")"
     id="$(jq -r --arg name "$name" '[.[] | select(.name == $name)][0].id // empty' <<< "$existing")"
     if [ -n "$id" ]; then
