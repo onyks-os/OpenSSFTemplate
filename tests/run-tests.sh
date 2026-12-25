@@ -272,6 +272,21 @@ fetches="$(grep -nE '^[[:space:]]*git (fetch|pull|ls-remote)' "${SHIPPED_WORKFLO
 check "no shipped workflow fetches after a checkout without credentials" "$fetches" \
     test -z "$fetches"
 
+# A release has many assets; the wait must end when the ones it names are there.
+mkdir -p "${WORK}/stub"
+cat > "${WORK}/stub/gh" <<'STUB'
+#!/bin/sh
+[ "$1 $2" = "release view" ] && printf 'a.whl\na.tar.gz\nSHA256SUMS\n'
+STUB
+chmod +x "${WORK}/stub/gh"
+release_wait() {
+    PATH="${WORK}/stub:$PATH" GITHUB_REPOSITORY=o/r RELEASE_WAIT_TIMEOUT=0 \
+        bash "${REPO_ROOT}/template/features/release-support/common/scripts/release-wait.sh" v1 "$@" >/dev/null 2>&1
+}
+check "release-wait ends once the release has the named assets" "" release_wait '*.whl' SHA256SUMS
+check "release-wait ends once the release exists, with no assets named" "" release_wait
+check_not "release-wait does not accept a release missing a named asset" "" release_wait '*.whl' '*.deb'
+
 # The job that builds runs third-party code; the job that signs must not.
 release_gaps=""
 for profile in "${PROFILES[@]}"; do
