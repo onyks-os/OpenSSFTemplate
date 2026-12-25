@@ -47,6 +47,9 @@ overwritten.
 
 ### Fixed
 
+- **Publishing and packaging no longer wait 45 minutes and fail.** `release-wait.sh` never recognised a
+  release with more than one asset, so the package, registry and rebuild workflows timed out. In a
+  repository generated with 0.2.0, copy the new `scripts/release-wait.sh`.
 - **Private repositories**: dependency review, CodeQL and Scorecard need GitHub Advanced Security or a
   public repository, and failed on every run. They are now skipped there, and `make rulesets` does not
   require CodeQL.
