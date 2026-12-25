@@ -267,6 +267,11 @@ prt="$(grep -lE '^[[:space:]]*pull_request_target:' "${SHIPPED_WORKFLOWS[@]}" 2>
 check "no shipped workflow uses pull_request_target" "$prt" \
     test -z "$prt"
 
+# Checkouts keep no credentials, so on a private repository this fails.
+fetches="$(grep -nE '^[[:space:]]*git (fetch|pull|ls-remote)' "${SHIPPED_WORKFLOWS[@]}" 2>/dev/null)"
+check "no shipped workflow fetches after a checkout without credentials" "$fetches" \
+    test -z "$fetches"
+
 # The job that builds runs third-party code; the job that signs must not.
 release_gaps=""
 for profile in "${PROFILES[@]}"; do

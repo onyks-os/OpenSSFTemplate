@@ -138,6 +138,8 @@ Then, on GitHub:
 3. Protect `main` and the release tags. `make rulesets` shows the rulesets in `.github/rulesets/`, and
    `make rulesets APPLY=1` creates or updates them. It needs `gh` authenticated as an administrator.
    Do it after the first pull request has run every workflow. With a second maintainer, add
-   `APPROVALS=1`. On a private repository, rulesets need a paid GitHub plan.
+   `APPROVALS=1`. On a private repository, rulesets need a paid GitHub plan,
+   and CodeQL, dependency review and Scorecard do not run: apply the rulesets again if you make it
+   public.
 4. Register the project at <https://www.bestpractices.dev/en/projects/new> and put the numeric ID in
    the README badge URL, replacing the `0` placeholder.

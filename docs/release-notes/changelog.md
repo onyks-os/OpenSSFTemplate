@@ -47,6 +47,9 @@ overwritten.
 
 ### Fixed
 
+- **Private repositories**: dependency review, CodeQL and Scorecard need GitHub Advanced Security or a
+  public repository, and failed on every run. They are now skipped there, and `make rulesets` does not
+  require CodeQL.
 - A compiled `sbom.cpython-315.pyc` was tracked, and copied into generated repositories.
 
 ## [0.2.0] - 2026-12-09
